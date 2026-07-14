@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculadora RV - Time de Entrega</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f5f5f5;
+      color: #333;
+    }
+    h1, h2, h3 { color: #1a5276; }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .tabs {
+      display: flex;
+      border-bottom: 2px solid #1a5276;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .tab {
+      padding: 12px 20px;
+      cursor: pointer;
+      background: #eaf2f8;
+      border: none;
+      border-top-left-radius: 6px;
+      border-top-right-radius: 6px;
+      margin-right: 4px;
+      font-weight: bold;
+      color: #1a5276;
+    }
+    .tab.active {
+      background: #1a5276;
+      color: #fff;
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      display: inline-block;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+    input[type="file"], input[type="text"], input[type="date"], select {
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      width: 100%;
+      max-width: 400px;
+    }
+    button {
+      padding: 10px 20px;
+      background: #1a5276;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      margin-right: 10px;
+      margin-top: 5px;
+    }
+    button:hover { background: #154360; }
+    button.secondary { background: #7f8c8d; }
+    button.secondary:hover { background: #5f6a6a; }
+    button.danger { background: #c0392b; }
+    button.danger:hover { background: #922b21; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: left;
+    }
+    th {
+      background: #1a5276;
+      color: #fff;
+      position: sticky;
+      top: 0;
+    }
+    tr:nth-child(even) { background: #f9f9f9; }
+    tr:hover { background: #eef; }
+    .right { text-align: right; }
+    .center { text-align: center; }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: bold;
+      color: #fff;
+    }
+    .badge-mot { background: #27ae60; }
+    .badge-ajd { background: #f39c12; }
+    .badge-rec { background: #8e44ad; }
+    .info-box {
+      background: #eaf2f8;
+      border-left: 4px solid #1a5276;
+      padding: 12px;
+      margin-bottom: 15px;
+      border-radius: 4px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+    }
+    @media (max-width: 768px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      table { font-size: 12px; }
+      th, td { padding: 5px; }
+    }
+    .filters {
+      background: #f0f0f0;
+      padding: 15px;
+      border-radius: 6px;
+      margin-bottom: 15px;
+    }
+    .filters .form-group {
+      display: inline-block;
+      margin-right: 15px;
+      margin-bottom: 10px;
+    }
+    .filters label { display: block; }
+    .filters input, .filters select { width: 180px; }
+    .resumo-total {
+      background: #eaf2f8;
+      padding: 15px;
+      border-radius: 6px;
+      margin-top: 15px;
+      font-size: 16px;
+    }
+    .resumo-total strong { color: #1a5276; }
+    .list-small {
+      max-height: 200px;
+      overflow-y: auto;
+      border: 1px solid #ddd;
+      padding: 10px;
+      background: #fafafa;
+      border-radius: 4px;
+    }
+    .item-lista {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 0;
+      border-bottom: 1px solid #eee;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Calculadora de Remuneração Variável - Time de Entrega</h1>
+
+    <div class="tabs">
+      <button class="tab active" onclick="mostrarAba('upload', this)">1. Arquivos</button>
+      <button class="tab" onclick="mostrarAba('resumo', this)">2. Resumo Consolidado</button>
+      <button class="tab" onclick="mostrarAba('detalhe', this)">3. Detalhamento por Colaborador</button>
+      <button class="tab" onclick="mostrarAba('bonus', this)">4. Bônus Copa</button>
+    </div>
+
+    <!-- ABA 1: UPLOAD -->
+    <div id="upload" class="tab-content active">
+      <div class="info-box">
+        <strong>Instruções:</strong> Selecione um ou mais arquivos CSV/TXT gerados pelo relatório. 
+        O sistema irá processar apenas linhas onde <strong>Entrega = "Rota"</strong> e <strong>Transp = "010"</strong>.
+      </div>
+      <div class="form-group">
+        <label for="arquivos">Selecionar arquivos (.csv / .txt):</label><br>
+        <input type="file" id="arquivos" multiple accept=".csv,.txt">
+      </div>
+      <button onclick="processarArquivos()">Calcular RV</button>
+      <button class="secondary" onclick="limparDados()">Limpar Dados</button>
+      <div id="statusUpload" style="margin-top:15px; font-weight:bold;"></div>
+      <div id="arquivosCarregados" style="margin-top:10px;"></div>
+    </div>
+
+    <!-- ABA 2: RESUMO CONSOLIDADO -->
+    <div id="resumo" class="tab-content">
+      <h2>Resumo Consolidado por Colaborador</h2>
+      <button onclick="exportarResumoCSV()">Exportar Resumo CSV</button>
+      <div id="resumoConteudo">
+        <p>Carregue os arquivos na aba <strong>Arquivos</strong> para visualizar o resumo.</p>
+      </div>
+    </div>
+
+    <!-- ABA 3: DETALHAMENTO -->
+    <div id="detalhe" class="tab-content">
+      <h2>Detalhamento por Colaborador</h2>
+      <div class="filters">
+        <div class="form-group">
+          <label>Matrícula / CPF</label>
+          <select id="filtroMatricula" onchange="carregarDetalhe()">
+            <option value="">Selecione...</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Data Inicial</label>
+          <input type="date" id="dataInicial" onchange="carregarDetalhe()">
+        </div>
+        <div class="form-group">
+          <label>Data Final</label>
+          <input type="date" id="dataFinal" onchange="carregarDetalhe()">
+        </div>
+        <div class="form-group">
+          <label>Tipo</label>
+          <select id="filtroTipo" onchange="carregarDetalhe()">
+            <option value="">Todos</option>
+            <option value="MOTORISTA">Motorista</option>
+            <option value="AJUDANTE">Ajudante</option>
+          </select>
+        </div>
+      </div>
+      <button onclick="exportarDetalheCSV()">Exportar CSV</button>
+      <div id="detalheConteudo">
+        <p>Selecione uma matrícula para visualizar os mapas.</p>
+      </div>
+    </div>
+
+    <!-- ABA 4: BÔNUS COPA -->
+    <div id="bonus" class="tab-content">
+      <h2>Bônus Copa do Mundo</h2>
+      <div class="info-box">
+        Cadastre as datas dos jogos do Brasil. O sistema pode detectar automaticamente quem veio trabalhar
+        verificando se o colaborador possui mapa na data do jogo. Quem vem ganha <strong>RV dobrada</strong> no dia.
+        Se o colaborador falta em algum jogo, o <strong>bônus acumulado é zerado</strong> e só volta a contar no próximo jogo em que ele vier.
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <h3>Cadastrar data de jogo</h3>
+          <div class="form-group">
+            <label>Data do jogo</label>
+            <input type="date" id="dataJogo">
+          </div>
+          <div class="form-group">
+            <label>Descrição (opcional)</label>
+            <input type="text" id="descJogo" placeholder="Ex: Brasil x Sérvia">
+          </div>
+          <button onclick="adicionarDataJogo()">Adicionar Data</button>
+
+          <h3 style="margin-top:25px;">Datas cadastradas</h3>
+          <div id="listaDatasJogos" class="list-small">
+            <p style="color:#777;">Nenhuma data cadastrada.</p>
+          </div>
+
+          <div style="margin-top:15px;">
+            <button onclick="detectarPresencaAutomatica()">Detectar Presença Automaticamente</button>
+            <div style="font-size:12px; color:#555; margin-top:5px;">
+              Marca como "Vejou" quem tem mapa na data do jogo e "Faltou" quem não tem.
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3>Registrar presença manual</h3>
+          <div class="form-group">
+            <label>Data do jogo</label>
+            <select id="selDataJogo">
+              <option value="">Selecione...</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Matrícula</label>
+            <select id="selMatriculaJogo">
+              <option value="">Selecione...</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Status</label>
+            <select id="statusJogo">
+              <option value="VEIO">Vejou trabalhar (RV dobrada)</option>
+              <option value="FALTOU">Faltou (perde bônus acumulado)</option>
+            </select>
+          </div>
+          <button onclick="registrarPresenca()">Registrar</button>
+
+          <h3 style="margin-top:25px;">Presenças registradas</h3>
+          <div id="listaPresencas" class="list-small">
+            <p style="color:#777;">Nenhuma presença registrada.</p>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:25px;">
+        <button onclick="aplicarBonus()">Aplicar Bônus nos Cálculos</button>
+        <button class="secondary" onclick="limparBonus()">Limpar Bônus</button>
+        <div id="statusBonus" style="margin-top:10px; font-weight:bold;"></div>
+      </div>
+
+      <h3 style="margin-top:30px;">Ciclo de Presença por Colaborador</h3>
+      <div style="margin-bottom:15px;">
+        <label style="margin-right:10px;">Ordenar por:</label>
+        <select id="ordenarCiclo" onchange="renderizarCicloBonus()" style="width:180px; margin-right:15px;">
+          <option value="tipo">Tipo</option>
+          <option value="matricula">Matrícula</option>
+          <option value="valorRealRV">Valor Real RV</option>
+          <option value="bonusValido">Bônus Válido</option>
+          <option value="bonusPerdido">Bônus Perdido</option>
+          <option value="percentualGanho">% Ganho</option>
+        </select>
+        <button onclick="exportarCicloBonusCSV()">Exportar CSV</button>
+      </div>
+      <div id="cicloBonusConteudo">
+        <p>Carregue os arquivos e cadastre as datas dos jogos para visualizar o ciclo.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== VARIÁVEIS GLOBAIS ====================
+    let dadosBrutos = [];
+    let mapasCalculados = [];
+    let colaboradores = {};
+    let datasJogos = [
+      { data: '2026-06-13', desc: 'Brasil x Marrocos' },
+      { data: '2026-06-19', desc: 'Brasil x Haiti' },
+      { data: '2026-06-24', desc: 'Brasil x Escócia' },
+      { data: '2026-06-29', desc: 'Brasil x Japão' }
+    ];
+    let presencasJogos = {}; // { 'yyyy-mm-dd': { matricula: 'VEIO'|'FALTOU' } }
+    let bonusAplicado = false;
+
+    const TAXA_MOT_ENTREGA_NORMAL = 0.95;
+    const TAXA_MOT_CAIXA_NORMAL = 0.16;
+    const TAXA_VAN_ENTREGA = 0.95;
+    const TAXA_VAN_CAIXA = 0.14;
+    const TAXA_AJD_ENTREGA_NORMAL = 0.65;
+    const TAXA_AJD_CAIXA_NORMAL = 0.10;
+    const RECARGA_MOT = 150.00;
+    const RECARGA_AJD = 120.00;
+
+    // ==================== UTILITÁRIOS ====================
+    function mostrarAba(id, el) {
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      if (el) {
+        el.classList.add('active');
+      } else {
+        const idx = ['upload','resumo','detalhe','bonus'].indexOf(id);
+        if (idx >= 0) document.querySelectorAll('.tab')[idx].classList.add('active');
+      }
+    }
+
+    function formatarNumero(str) {
+      if (!str) return 0;
+      return parseFloat(
+        str.toString()
+          .replace(/\./g, '')
+          .replace(/,/g, '.')
+          .trim()
+      ) || 0;
+    }
+
+    function limparTexto(str) {
+      return (str || '').toString().trim();
+    }
+
+    function formatarMoeda(valor) {
+      return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function dataBRparaISO(str) {
+      // Ex: 01072026 -> 2026-07-01
+      const s = limparTexto(str);
+      if (s.length === 8) {
+        return `${s.substring(4, 8)}-${s.substring(2, 4)}-${s.substring(0, 2)}`;
+      }
+      return '';
+    }
+
+    function parseCSV(texto) {
+      const linhas = texto.split(/\r?\n/).filter(l => l.trim() !== '');
+      if (linhas.length === 0) return [];
+      const cabecalho = linhas[0].split(';').map(limparTexto);
+      const dados = [];
+      for (let i = 1; i < linhas.length; i++) {
+        const valores = linhas[i].split(';');
+        const obj = {};
+        cabecalho.forEach((col, idx) => {
+          obj[col] = valores[idx] !== undefined ? valores[idx] : '';
+        });
+        dados.push(obj);
+      }
+      return dados;
+    }
+
+    function temMatricula(val) {
+      const v = limparTexto(val);
+      return v !== '' && v !== '0' && v !== '00000' && v !== '000000';
+    }
+
+    function ehMotorista(tipo) {
+      return tipo === 'MOTORISTA' || tipo === 'MOTORISTA VAN';
+    }
+
+    function calcularFator(aj1, aj2) {
+      const temAj1 = temMatricula(aj1);
+      const temAj2 = temMatricula(aj2);
+      if (temAj1 && temAj2) return 2;
+      if (temAj1) return 1;
+      return 0;
+    }
+
+    // ==================== PROCESSAMENTO ====================
+    async function processarArquivos() {
+      const input = document.getElementById('arquivos');
+      const arquivos = input.files;
+      if (arquivos.length === 0) {
+        alert('Selecione pelo menos um arquivo.');
+        return;
+      }
+
+      dadosBrutos = [];
+      let nomes = [];
+
+      for (const arquivo of arquivos) {
+        const texto = await lerArquivo(arquivo);
+        const dados = parseCSV(texto);
+        dadosBrutos = dadosBrutos.concat(dados);
+        nomes.push(arquivo.name);
+      }
+
+      document.getElementById('statusUpload').innerHTML =
+        `<span style="color:green;">✓ ${dadosBrutos.length} registros carregados de ${arquivos.length} arquivo(s).</span>`;
+      document.getElementById('arquivosCarregados').innerHTML =
+        '<strong>Arquivos:</strong> ' + nomes.join(', ');
+
+      calcularRV();
+      preencherFiltros();
+      renderizarResumo();
+      mostrarAba('resumo');
+    }
+
+    function lerArquivo(arquivo) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.onerror = e => reject(e);
+        reader.readAsText(arquivo, 'ISO-8859-1');
+      });
+    }
+
+    function calcularRV() {
+      mapasCalculados = [];
+      colaboradores = {};
+
+      dadosBrutos.forEach(linha => {
+        const entrega = limparTexto(linha['Entrega']).toUpperCase();
+        const transp = limparTexto(linha['Transp']);
+        const recarga = limparTexto(linha['CargaAtual']).toUpperCase();
+
+        if (entrega !== 'ROTA' || transp !== '010') return;
+
+        const mapa = limparTexto(linha['Mapa']);
+        const dataStr = limparTexto(linha['Data']);
+        const dataISO = dataBRparaISO(dataStr);
+        const cxEntreg = formatarNumero(linha['CxEntreg']);
+        const qtEntreg = formatarNumero(linha['QtEntregasEntreg(RV)']);
+        const matricMot = limparTexto(linha['MatricMotorista']);
+        const matricAj1 = limparTexto(linha['MatricAjud1']);
+        const matricAj2 = limparTexto(linha['MatricAjud2']);
+        const frota = limparTexto(linha['Frota']).toUpperCase();
+
+        const fator = calcularFator(matricAj1, matricAj2);
+        const ehRecarga = recarga === 'RECARGA';
+        const ehVan = frota === 'FIXO';
+
+        const item = {
+          mapa,
+          data: dataStr,
+          dataISO,
+          cxEntreg,
+          qtEntreg,
+          fator,
+          recarga: ehRecarga,
+          matricMot,
+          matricAj1,
+          matricAj2
+        };
+
+        // MOTORISTA
+        let valMotCaixa = 0, valMotEntrega = 0, valMotRecarga = 0, valMotFinal = 0;
+        if (temMatricula(matricMot)) {
+          if (ehRecarga) {
+            valMotRecarga = RECARGA_MOT;
+            valMotFinal = RECARGA_MOT;
+          } else if (ehVan) {
+            // Motorista de van: taxas fixas, não dobra mesmo com fator 0
+            valMotEntrega = qtEntreg * TAXA_VAN_ENTREGA;
+            valMotCaixa = cxEntreg * TAXA_VAN_CAIXA;
+            valMotFinal = valMotEntrega + valMotCaixa;
+          } else {
+            const taxaEntrega = fator === 0 ? TAXA_MOT_ENTREGA_NORMAL * 2 : TAXA_MOT_ENTREGA_NORMAL;
+            const taxaCaixa = fator === 0 ? TAXA_MOT_CAIXA_NORMAL * 2 : TAXA_MOT_CAIXA_NORMAL;
+            valMotEntrega = qtEntreg * taxaEntrega;
+            valMotCaixa = cxEntreg * taxaCaixa;
+            valMotFinal = valMotEntrega + valMotCaixa;
+          }
+
+          adicionarColaborador(matricMot, ehVan ? 'MOTORISTA VAN' : 'MOTORISTA', mapa, dataISO, valMotCaixa, valMotEntrega, valMotRecarga, valMotFinal, item);
+        }
+
+        // AJUDANTE 1
+        if (temMatricula(matricAj1)) {
+          let valAj1Caixa = 0, valAj1Entrega = 0, valAj1Recarga = 0, valAj1Final = 0;
+          if (ehRecarga) {
+            valAj1Recarga = RECARGA_AJD;
+            valAj1Final = RECARGA_AJD;
+          } else {
+            const taxaEntrega = fator === 2 ? TAXA_AJD_ENTREGA_NORMAL / 2 : TAXA_AJD_ENTREGA_NORMAL;
+            const taxaCaixa = fator === 2 ? TAXA_AJD_CAIXA_NORMAL / 2 : TAXA_AJD_CAIXA_NORMAL;
+            valAj1Entrega = qtEntreg * taxaEntrega;
+            valAj1Caixa = cxEntreg * taxaCaixa;
+            valAj1Final = valAj1Entrega + valAj1Caixa;
+          }
+          adicionarColaborador(matricAj1, 'AJUDANTE', mapa, dataISO, valAj1Caixa, valAj1Entrega, valAj1Recarga, valAj1Final, item);
+        }
+
+        // AJUDANTE 2
+        if (temMatricula(matricAj2)) {
+          let valAj2Caixa = 0, valAj2Entrega = 0, valAj2Recarga = 0, valAj2Final = 0;
+          if (ehRecarga) {
+            valAj2Recarga = RECARGA_AJD;
+            valAj2Final = RECARGA_AJD;
+          } else {
+            const taxaEntrega = fator === 2 ? TAXA_AJD_ENTREGA_NORMAL / 2 : TAXA_AJD_ENTREGA_NORMAL;
+            const taxaCaixa = fator === 2 ? TAXA_AJD_CAIXA_NORMAL / 2 : TAXA_AJD_CAIXA_NORMAL;
+            valAj2Entrega = qtEntreg * taxaEntrega;
+            valAj2Caixa = cxEntreg * taxaCaixa;
+            valAj2Final = valAj2Entrega + valAj2Caixa;
+          }
+          adicionarColaborador(matricAj2, 'AJUDANTE', mapa, dataISO, valAj2Caixa, valAj2Entrega, valAj2Recarga, valAj2Final, item);
+        }
+
+        mapasCalculados.push(item);
+      });
+
+      bonusAplicado = false;
+    }
+
+    function adicionarColaborador(matricula, tipo, mapa, dataISO, caixa, entrega, recarga, final, itemMapa) {
+      if (!colaboradores[matricula]) {
+        colaboradores[matricula] = {
+          matricula,
+          tipo,
+          caixa: 0,
+          entrega: 0,
+          recarga: 0,
+          final: 0,
+          mapas: []
+        };
+      }
+      colaboradores[matricula].caixa += caixa;
+      colaboradores[matricula].entrega += entrega;
+      colaboradores[matricula].recarga += recarga;
+      colaboradores[matricula].final += final;
+      colaboradores[matricula].mapas.push({
+        mapa,
+        data: dataISO,
+        tipo,
+        caixa,
+        entrega,
+        recarga,
+        final,
+        caixaOriginal: caixa,
+        entregaOriginal: entrega,
+        recargaOriginal: recarga,
+        finalOriginal: final,
+        bonusCopa: 0,
+        cxEntreg: itemMapa.cxEntreg,
+        qtEntreg: itemMapa.qtEntreg,
+        fator: itemMapa.fator,
+        recargaFlag: itemMapa.recarga
+      });
+    }
+
+    function renderizarResumo() {
+      const div = document.getElementById('resumoConteudo');
+      const lista = Object.values(colaboradores).sort((a, b) => b.final - a.final);
+
+      if (lista.length === 0) {
+        div.innerHTML = '<p>Nenhum dado processado.</p>';
+        return;
+      }
+
+      let totalGeral = 0;
+      let totalMot = 0, totalAjd = 0, totalBonus = 0;
+
+      let html = `<table>
+        <thead>
+          <tr>
+            <th>Matrícula</th>
+            <th>Tipo</th>
+            <th class="right">Valor RV Caixa</th>
+            <th class="right">Valor RV Entrega</th>
+            <th class="right">Valor Recarga</th>
+            <th class="right">Bônus Copa</th>
+            <th class="right">Valor Final</th>
+            <th class="center">Mapas</th>
+          </tr>
+        </thead>
+        <tbody>`;
+
+      lista.forEach(c => {
+        const bonus = c.bonusCopa || 0;
+        html += `<tr>
+          <td><strong>${c.matricula}</strong></td>
+          <td><span class="badge ${ehMotorista(c.tipo) ? 'badge-mot' : 'badge-ajd'}">${c.tipo}</span></td>
+          <td class="right">${formatarMoeda(c.caixa)}</td>
+          <td class="right">${formatarMoeda(c.entrega)}</td>
+          <td class="right">${formatarMoeda(c.recarga)}</td>
+          <td class="right">${bonus > 0 ? '<span style="color:#27ae60;">+' + formatarMoeda(bonus) + '</span>' : formatarMoeda(bonus)}</td>
+          <td class="right"><strong>${formatarMoeda(c.final)}</strong></td>
+          <td class="center">${c.mapas.length}</td>
+        </tr>`;
+        totalGeral += c.final;
+        totalBonus += bonus;
+        if (ehMotorista(c.tipo)) totalMot += c.final;
+        else totalAjd += c.final;
+      });
+
+      html += `</tbody></table>
+        <div class="resumo-total">
+          <strong>Total Motoristas:</strong> ${formatarMoeda(totalMot)} &nbsp;|&nbsp;
+          <strong>Total Ajudantes:</strong> ${formatarMoeda(totalAjd)} &nbsp;|&nbsp;
+          <strong>Bônus Copa:</strong> ${formatarMoeda(totalBonus)} &nbsp;|&nbsp;
+          <strong>Total Geral:</strong> ${formatarMoeda(totalGeral)}
+          ${bonusAplicado ? '<br><span style="color:#27ae60;">✓ Bônus da Copa aplicado nos valores acima.</span>' : ''}
+        </div>`;
+
+      div.innerHTML = html;
+    }
+
+    function exportarResumoCSV() {
+      const lista = Object.values(colaboradores).sort((a, b) => b.final - a.final);
+      if (lista.length === 0) {
+        alert('Nenhum dado para exportar.');
+        return;
+      }
+      let csv = 'Matricula;Tipo;RVCaixa;RVEntrega;RVRecarga;BonusCopa;ValorFinal;QtdMapas\n';
+      lista.forEach(c => {
+        const bonus = c.bonusCopa || 0;
+        csv += `${c.matricula};${c.tipo};${c.caixa.toFixed(2)};${c.entrega.toFixed(2)};${c.recarga.toFixed(2)};${bonus.toFixed(2)};${c.final.toFixed(2)};${c.mapas.length}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=ISO-8859-1;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'resumo_rv.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function preencherFiltros() {
+      const sel = document.getElementById('filtroMatricula');
+      sel.innerHTML = '<option value="">Selecione...</option>';
+      Object.keys(colaboradores).sort().forEach(mat => {
+        const c = colaboradores[mat];
+        sel.innerHTML += `<option value="${mat}">${mat} - ${c.tipo}</option>`;
+      });
+
+      // preencher também o select de matrícula do bônus
+      atualizarSelectMatriculasBonus();
+    }
+
+    function atualizarSelectMatriculasBonus() {
+      const sel = document.getElementById('selMatriculaJogo');
+      sel.innerHTML = '<option value="">Selecione...</option>';
+      Object.keys(colaboradores).sort().forEach(mat => {
+        const c = colaboradores[mat];
+        sel.innerHTML += `<option value="${mat}">${mat} - ${c.tipo}</option>`;
+      });
+    }
+
+    // ==================== DETALHAMENTO ====================
+    function carregarDetalhe() {
+      const matricula = document.getElementById('filtroMatricula').value;
+      const dtIni = document.getElementById('dataInicial').value;
+      const dtFim = document.getElementById('dataFinal').value;
+      const tipo = document.getElementById('filtroTipo').value;
+      const div = document.getElementById('detalheConteudo');
+
+      if (!matricula) {
+        div.innerHTML = '<p>Selecione uma matrícula para visualizar os mapas.</p>';
+        return;
+      }
+
+      const col = colaboradores[matricula];
+      if (!col) {
+        div.innerHTML = '<p>Colaborador não encontrado.</p>';
+        return;
+      }
+
+      let mapas = col.mapas;
+      if (dtIni) mapas = mapas.filter(m => m.data >= dtIni);
+      if (dtFim) mapas = mapas.filter(m => m.data <= dtFim);
+      if (tipo) mapas = mapas.filter(m => m.tipo === tipo);
+
+      if (mapas.length === 0) {
+        div.innerHTML = '<p>Nenhum mapa encontrado para os filtros selecionados.</p>';
+        return;
+      }
+
+      let totalCaixa = 0, totalEntrega = 0, totalRecarga = 0, totalFinal = 0, totalBonus = 0;
+
+      let html = `<table>
+        <thead>
+          <tr>
+            <th>Mapa</th>
+            <th>Data</th>
+            <th class="right">Qtd Cx</th>
+            <th class="right">Qtd Entregas</th>
+            <th class="right">Fator</th>
+            <th class="right">RV Caixa</th>
+            <th class="right">RV Entrega</th>
+            <th class="right">Recarga</th>
+            <th class="right">Bônus Copa</th>
+            <th class="right">Valor Final</th>
+          </tr>
+        </thead>
+        <tbody>`;
+
+      mapas.forEach(m => {
+        const bonus = m.bonusCopa || 0;
+        html += `<tr>
+          <td>${m.mapa}</td>
+          <td>${m.data ? new Date(m.data + 'T00:00:00').toLocaleDateString('pt-BR') : '-'}</td>
+          <td class="right">${m.cxEntreg.toLocaleString('pt-BR')}</td>
+          <td class="right">${m.qtEntreg.toLocaleString('pt-BR')}</td>
+          <td class="right">${m.fator}</td>
+          <td class="right">${formatarMoeda(m.caixa)}</td>
+          <td class="right">${formatarMoeda(m.entrega)}</td>
+          <td class="right">${m.recargaFlag ? '<span class="badge badge-rec">Sim</span>' : formatarMoeda(m.recarga)}</td>
+          <td class="right">${bonus > 0 ? '<span style="color:#27ae60;">+' + formatarMoeda(bonus) + '</span>' : formatarMoeda(bonus)}</td>
+          <td class="right"><strong>${formatarMoeda(m.final)}</strong></td>
+        </tr>`;
+        totalCaixa += m.caixa;
+        totalEntrega += m.entrega;
+        totalRecarga += m.recarga;
+        totalFinal += m.final;
+        totalBonus += bonus;
+      });
+
+      html += `</tbody></table>
+        <div class="resumo-total">
+          <strong>Total Caixa:</strong> ${formatarMoeda(totalCaixa)} &nbsp;|&nbsp;
+          <strong>Total Entrega:</strong> ${formatarMoeda(totalEntrega)} &nbsp;|&nbsp;
+          <strong>Total Recarga:</strong> ${formatarMoeda(totalRecarga)} &nbsp;|&nbsp;
+          <strong>Bônus Copa:</strong> ${formatarMoeda(totalBonus)} &nbsp;|&nbsp;
+          <strong>Total Final:</strong> ${formatarMoeda(totalFinal)}
+        </div>`;
+
+      div.innerHTML = html;
+    }
+
+    function exportarDetalheCSV() {
+      const matricula = document.getElementById('filtroMatricula').value;
+      if (!matricula) {
+        alert('Selecione uma matrícula para exportar.');
+        return;
+      }
+      const col = colaboradores[matricula];
+      const dtIni = document.getElementById('dataInicial').value;
+      const dtFim = document.getElementById('dataFinal').value;
+      const tipo = document.getElementById('filtroTipo').value;
+
+      let mapas = col.mapas;
+      if (dtIni) mapas = mapas.filter(m => m.data >= dtIni);
+      if (dtFim) mapas = mapas.filter(m => m.data <= dtFim);
+      if (tipo) mapas = mapas.filter(m => m.tipo === tipo);
+
+      let csv = 'Mapa;Data;QtdCx;QtdEntregas;Fator;RVCaixa;RVEntrega;Recarga;BonusCopa;ValorFinal\n';
+      mapas.forEach(m => {
+        const bonus = m.bonusCopa || 0;
+        csv += `${m.mapa};${m.data};${m.cxEntreg};${m.qtEntreg};${m.fator};${m.caixa.toFixed(2)};${m.entrega.toFixed(2)};${m.recarga.toFixed(2)};${bonus.toFixed(2)};${m.final.toFixed(2)}\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=ISO-8859-1;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `detalhe_${matricula}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // ==================== BÔNUS COPA ====================
+    function adicionarDataJogo() {
+      const data = document.getElementById('dataJogo').value;
+      const desc = document.getElementById('descJogo').value || 'Jogo do Brasil';
+      if (!data) {
+        alert('Informe a data do jogo.');
+        return;
+      }
+      if (datasJogos.find(d => d.data === data)) {
+        alert('Data já cadastrada.');
+        return;
+      }
+      datasJogos.push({ data, desc });
+      presencasJogos[data] = {};
+      renderizarDatasJogos();
+      renderizarPresencas();
+      document.getElementById('dataJogo').value = '';
+      document.getElementById('descJogo').value = '';
+    }
+
+    function removerDataJogo(data) {
+      datasJogos = datasJogos.filter(d => d.data !== data);
+      delete presencasJogos[data];
+      renderizarDatasJogos();
+      renderizarPresencas();
+    }
+
+    function renderizarDatasJogos() {
+      const div = document.getElementById('listaDatasJogos');
+      const sel = document.getElementById('selDataJogo');
+      sel.innerHTML = '<option value="">Selecione...</option>';
+
+      if (datasJogos.length === 0) {
+        div.innerHTML = '<p style="color:#777;">Nenhuma data cadastrada.</p>';
+        return;
+      }
+
+      let html = '';
+      datasJogos.sort((a, b) => a.data.localeCompare(b.data)).forEach(d => {
+        const dataBR = new Date(d.data + 'T00:00:00').toLocaleDateString('pt-BR');
+        html += `<div class="item-lista">
+          <span>${dataBR} - ${d.desc}</span>
+          <button class="danger" style="padding:2px 8px; margin:0;" onclick="removerDataJogo('${d.data}')">Remover</button>
+        </div>`;
+        sel.innerHTML += `<option value="${d.data}">${dataBR} - ${d.desc}</option>`;
+      });
+      div.innerHTML = html;
+    }
+
+    function registrarPresenca() {
+      const data = document.getElementById('selDataJogo').value;
+      const matricula = document.getElementById('selMatriculaJogo').value;
+      const status = document.getElementById('statusJogo').value;
+
+      if (!data || !matricula) {
+        alert('Selecione a data e a matrícula.');
+        return;
+      }
+
+      if (!presencasJogos[data]) presencasJogos[data] = {};
+      presencasJogos[data][matricula] = status;
+      renderizarPresencas();
+    }
+
+    function removerPresenca(data, matricula) {
+      if (presencasJogos[data]) {
+        delete presencasJogos[data][matricula];
+      }
+      renderizarPresencas();
+    }
+
+    function renderizarPresencas() {
+      const div = document.getElementById('listaPresencas');
+      let html = '';
+      let tem = false;
+
+      datasJogos.forEach(d => {
+        const pres = presencasJogos[d.data] || {};
+        Object.keys(pres).forEach(mat => {
+          tem = true;
+          const dataBR = new Date(d.data + 'T00:00:00').toLocaleDateString('pt-BR');
+          const status = pres[mat];
+          html += `<div class="item-lista">
+            <span>${dataBR} | ${mat} - ${status === 'VEIO' ? '✓ Veio (dobrado)' : '✗ Faltou (zerado)'}</span>
+            <button class="danger" style="padding:2px 8px; margin:0;" onclick="removerPresenca('${d.data}', '${mat}')">Remover</button>
+          </div>`;
+        });
+      });
+
+      div.innerHTML = tem ? html : '<p style="color:#777;">Nenhuma presença registrada.</p>';
+    }
+
+    function detectarPresencaAutomatica() {
+      if (Object.keys(colaboradores).length === 0) {
+        alert('Carregue os arquivos primeiro.');
+        return;
+      }
+      if (datasJogos.length === 0) {
+        alert('Cadastre pelo menos uma data de jogo.');
+        return;
+      }
+
+      datasJogos.forEach(dj => {
+        const data = dj.data;
+        if (!presencasJogos[data]) presencasJogos[data] = {};
+        Object.keys(colaboradores).forEach(mat => {
+          const temMapa = colaboradores[mat].mapas.some(m => m.data === data);
+          presencasJogos[data][mat] = temMapa ? 'VEIO' : 'FALTOU';
+        });
+      });
+
+      renderizarPresencas();
+      renderizarCicloBonus();
+      document.getElementById('statusBonus').innerHTML =
+        '<span style="color:green;">✓ Presença detectada automaticamente. Clique em "Aplicar Bônus nos Cálculos" para efetivar.</span>';
+    }
+
+    function obterPresenca(data, matricula) {
+      const pres = presencasJogos[data];
+      if (pres && pres[matricula]) return pres[matricula];
+      // fallback automático: se tem mapa na data, veio
+      const col = colaboradores[matricula];
+      if (!col) return 'FALTOU';
+      return col.mapas.some(m => m.data === data) ? 'VEIO' : 'FALTOU';
+    }
+
+    function aplicarBonus() {
+      if (datasJogos.length === 0) {
+        alert('Cadastre pelo menos uma data de jogo.');
+        return;
+      }
+
+      // Recalcula do zero
+      calcularRV();
+
+      // Ordena jogos por data
+      const jogosOrdenados = [...datasJogos].sort((a, b) => a.data.localeCompare(b.data));
+
+      Object.keys(colaboradores).forEach(matricula => {
+        const col = colaboradores[matricula];
+        let mapasDoCiclo = [];
+
+        jogosOrdenados.forEach(jogo => {
+          const data = jogo.data;
+          const status = obterPresenca(data, matricula);
+          const mapasDia = col.mapas.filter(m => m.data === data);
+
+          if (status === 'VEIO') {
+            // Adiciona os mapas do dia ao ciclo corrente
+            mapasDoCiclo = mapasDoCiclo.concat(mapasDia);
+          } else {
+            // Faltou: quebra o ciclo. Todos os mapas acumulados perdem o bônus.
+            mapasDoCiclo.forEach(m => {
+              m.bonusCopa = 0;
+              m.caixa = m.caixaOriginal;
+              m.entrega = m.entregaOriginal;
+              m.recarga = m.recargaOriginal;
+              m.final = m.finalOriginal;
+            });
+            mapasDoCiclo = [];
+          }
+        });
+
+        // Mapas restantes no ciclo ativo ganham o bônus (RV dobrada)
+        mapasDoCiclo.forEach(m => {
+          m.bonusCopa = m.finalOriginal;
+          m.caixa = m.caixaOriginal * 2;
+          m.entrega = m.entregaOriginal * 2;
+          m.recarga = m.recargaOriginal * 2;
+          m.final = m.finalOriginal * 2;
+        });
+
+        // Recalcular totais do colaborador
+        col.caixa = col.mapas.reduce((acc, m) => acc + m.caixa, 0);
+        col.entrega = col.mapas.reduce((acc, m) => acc + m.entrega, 0);
+        col.recarga = col.mapas.reduce((acc, m) => acc + m.recarga, 0);
+        col.final = col.mapas.reduce((acc, m) => acc + m.final, 0);
+        col.bonusCopa = col.mapas.reduce((acc, m) => acc + (m.bonusCopa || 0), 0);
+      });
+
+      bonusAplicado = true;
+      document.getElementById('statusBonus').innerHTML =
+        '<span style="color:green;">✓ Bônus aplicado com sucesso! Verifique as abas Resumo e Detalhamento.</span>';
+      renderizarResumo();
+      renderizarCicloBonus();
+      carregarDetalhe();
+    }
+
+    let dadosCicloBonus = [];
+
+    function calcularDadosCicloBonus() {
+      const jogosOrdenados = [...datasJogos].sort((a, b) => a.data.localeCompare(b.data));
+      dadosCicloBonus = [];
+
+      Object.keys(colaboradores).forEach(mat => {
+        const col = colaboradores[mat];
+        let cicloHTML = '';
+        let bonusValido = 0;
+        let bonusPerdido = 0;
+        let valorRealRV = 0;
+        let mapasAcumulados = [];
+
+        jogosOrdenados.forEach(jogo => {
+          const data = jogo.data;
+          const status = obterPresenca(data, mat);
+          const dataBR = new Date(data + 'T00:00:00').toLocaleDateString('pt-BR');
+          const mapasDia = col.mapas.filter(m => m.data === data);
+          const rvDia = mapasDia.reduce((acc, m) => acc + m.finalOriginal, 0);
+          valorRealRV += rvDia;
+
+          if (status === 'VEIO') {
+            cicloHTML += `<span style="color:#27ae60;">${dataBR} ✓</span> `;
+            mapasAcumulados = mapasAcumulados.concat(mapasDia);
+          } else {
+            cicloHTML += `<span style="color:#c0392b; text-decoration:line-through;">${dataBR} ✗</span> `;
+            // Todos os mapas acumulados até aqui perdem o bônus
+            mapasAcumulados.forEach(m => { bonusPerdido += m.finalOriginal; });
+            mapasAcumulados = [];
+          }
+        });
+
+        // O que sobrou no ciclo é bônus válido
+        mapasAcumulados.forEach(m => { bonusValido += m.finalOriginal; });
+
+        const percentualGanho = valorRealRV > 0 ? (bonusValido / valorRealRV) * 100 : 0;
+
+        dadosCicloBonus.push({
+          matricula: mat,
+          tipo: col.tipo,
+          cicloHTML: cicloHTML || '-',
+          valorRealRV,
+          bonusValido,
+          bonusPerdido,
+          percentualGanho
+        });
+      });
+    }
+
+    function renderizarCicloBonus() {
+      const div = document.getElementById('cicloBonusConteudo');
+      if (Object.keys(colaboradores).length === 0 || datasJogos.length === 0) {
+        div.innerHTML = '<p>Carregue os arquivos e cadastre as datas dos jogos para visualizar o ciclo.</p>';
+        return;
+      }
+
+      calcularDadosCicloBonus();
+
+      const ordenarPor = document.getElementById('ordenarCiclo').value || 'tipo';
+      dadosCicloBonus.sort((a, b) => {
+        if (ordenarPor === 'tipo') {
+          if (a.tipo !== b.tipo) return a.tipo.localeCompare(b.tipo);
+          return a.matricula.localeCompare(b.matricula);
+        }
+        if (ordenarPor === 'matricula') return a.matricula.localeCompare(b.matricula);
+        return b[ordenarPor] - a[ordenarPor];
+      });
+
+      let totalRealRV = 0, totalValido = 0, totalPerdido = 0;
+
+      let html = `<table>
+        <thead>
+          <tr>
+            <th>Matrícula</th>
+            <th>Tipo</th>
+            <th>Ciclo de Presença</th>
+            <th class="right">Valor Real RV<br><small>(nos dias de jogo)</small></th>
+            <th class="right">Bônus Válido</th>
+            <th class="right">Bônus Perdido</th>
+            <th class="right">% Ganho</th>
+          </tr>
+        </thead>
+        <tbody>`;
+
+      dadosCicloBonus.forEach(item => {
+        html += `<tr>
+          <td><strong>${item.matricula}</strong></td>
+          <td><span class="badge ${ehMotorista(item.tipo) ? 'badge-mot' : 'badge-ajd'}">${item.tipo}</span></td>
+          <td>${item.cicloHTML}</td>
+          <td class="right">${formatarMoeda(item.valorRealRV)}</td>
+          <td class="right" style="color:#27ae60;">${formatarMoeda(item.bonusValido)}</td>
+          <td class="right" style="color:#c0392b;">${formatarMoeda(item.bonusPerdido)}</td>
+          <td class="right"><strong>${item.percentualGanho.toFixed(1)}%</strong></td>
+        </tr>`;
+
+        totalRealRV += item.valorRealRV;
+        totalValido += item.bonusValido;
+        totalPerdido += item.bonusPerdido;
+      });
+
+      const percentualTotal = totalRealRV > 0 ? (totalValido / totalRealRV) * 100 : 0;
+
+      html += `</tbody>
+        <tfoot style="background:#eaf2f8; font-weight:bold;">
+          <tr>
+            <td colspan="3"><strong>TOTAIS</strong></td>
+            <td class="right">${formatarMoeda(totalRealRV)}</td>
+            <td class="right" style="color:#27ae60;">${formatarMoeda(totalValido)}</td>
+            <td class="right" style="color:#c0392b;">${formatarMoeda(totalPerdido)}</td>
+            <td class="right">${percentualTotal.toFixed(1)}%</td>
+          </tr>
+        </tfoot>
+      </table>`;
+
+      div.innerHTML = html;
+    }
+
+    function exportarCicloBonusCSV() {
+      if (dadosCicloBonus.length === 0) {
+        alert('Nenhum dado de ciclo de bônus para exportar.');
+        return;
+      }
+
+      let csv = 'Matricula;Tipo;ValorRealRV;BonusValido;BonusPerdido;PercentualGanho\n';
+      let totalRealRV = 0, totalValido = 0, totalPerdido = 0;
+
+      dadosCicloBonus.forEach(item => {
+        csv += `${item.matricula};${item.tipo};${item.valorRealRV.toFixed(2)};${item.bonusValido.toFixed(2)};${item.bonusPerdido.toFixed(2)};${item.percentualGanho.toFixed(2)}\n`;
+        totalRealRV += item.valorRealRV;
+        totalValido += item.bonusValido;
+        totalPerdido += item.bonusPerdido;
+      });
+
+      const percentualTotal = totalRealRV > 0 ? (totalValido / totalRealRV) * 100 : 0;
+      csv += `TOTAL;;${totalRealRV.toFixed(2)};${totalValido.toFixed(2)};${totalPerdido.toFixed(2)};${percentualTotal.toFixed(2)}\n`;
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=ISO-8859-1;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ciclo_bonus_copa.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function limparBonus() {
+      datasJogos = [];
+      presencasJogos = {};
+      bonusAplicado = false;
+      renderizarDatasJogos();
+      renderizarPresencas();
+      document.getElementById('statusBonus').innerHTML = '';
+      if (dadosBrutos.length > 0) {
+        calcularRV();
+        renderizarResumo();
+        carregarDetalhe();
+      }
+    }
+
+    function limparDados() {
+      dadosBrutos = [];
+      mapasCalculados = [];
+      colaboradores = {};
+      datasJogos = [];
+      presencasJogos = {};
+      bonusAplicado = false;
+      document.getElementById('arquivos').value = '';
+      document.getElementById('statusUpload').innerHTML = '';
+      document.getElementById('arquivosCarregados').innerHTML = '';
+      document.getElementById('resumoConteudo').innerHTML =
+        '<p>Carregue os arquivos na aba <strong>Arquivos</strong> para visualizar o resumo.</p>';
+      document.getElementById('detalheConteudo').innerHTML =
+        '<p>Selecione uma matrícula para visualizar os mapas.</p>';
+      document.getElementById('filtroMatricula').innerHTML = '<option value="">Selecione...</option>';
+      document.getElementById('dataInicial').value = '';
+      document.getElementById('dataFinal').value = '';
+      document.getElementById('filtroTipo').value = '';
+      document.getElementById('selMatriculaJogo').innerHTML = '<option value="">Selecione...</option>';
+      renderizarDatasJogos();
+      renderizarPresencas();
+      document.getElementById('statusBonus').innerHTML = '';
+    }
+
+    // Inicializa a lista de datas dos jogos na tela
+    renderizarDatasJogos();
+  </script>
+</body>
+</html>
