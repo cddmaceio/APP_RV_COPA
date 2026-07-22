@@ -234,9 +234,12 @@
     <div id="bonus" class="tab-content">
       <h2>Bônus Copa do Mundo</h2>
       <div class="info-box">
-        Cadastre as datas dos jogos do Brasil. O sistema pode detectar automaticamente quem veio trabalhar
-        verificando se o colaborador possui mapa na data do jogo. Quem vem ganha <strong>RV dobrada</strong> no dia.
+        Cadastre as datas dos jogos do Brasil e os dias seguintes. O sistema verifica quem veio trabalhar
+        na data do jogo ou no dia seguinte. Quem vem ganha <strong>RV com +50%</strong> nos dias de jogo e seguintes.
         Se o colaborador falta em algum jogo, o <strong>bônus acumulado é zerado</strong> e só volta a contar no próximo jogo em que ele vier.
+        <br><br>
+        <strong>29/06 - Bônus especial:</strong> Quem veio trabalhar no dia 29/06 e teve <strong>devolução zerada</strong>
+        (coluna <em>IndiceDevEntregas(RV)</em> = 0 em todos os mapas do dia) ganha <strong>RV com +150%</strong> (50% do bônus copa + 100% do bônus devolução).
       </div>
 
       <div class="grid-2">
@@ -260,7 +263,7 @@
           <div style="margin-top:15px;">
             <button onclick="detectarPresencaAutomatica()">Detectar Presença Automaticamente</button>
             <div style="font-size:12px; color:#555; margin-top:5px;">
-              Marca como "Vejou" quem tem mapa na data do jogo e "Faltou" quem não tem.
+              Marca como "Vejou" quem tem mapa na data e "Faltou" quem não tem. Bônus = +50% da RV.
             </div>
           </div>
         </div>
@@ -282,7 +285,7 @@
           <div class="form-group">
             <label>Status</label>
             <select id="statusJogo">
-              <option value="VEIO">Vejou trabalhar (RV dobrada)</option>
+              <option value="VEIO">Vejou trabalhar (RV +50%)</option>
               <option value="FALTOU">Faltou (perde bônus acumulado)</option>
             </select>
           </div>
@@ -311,6 +314,7 @@
           <option value="bonusValido">Bônus Válido</option>
           <option value="bonusPerdido">Bônus Perdido</option>
           <option value="percentualGanho">% Ganho</option>
+          <option value="bonusDevZerada">Dev. Zerada 29/06</option>
         </select>
         <button onclick="exportarCicloBonusCSV()">Exportar CSV</button>
       </div>
@@ -328,8 +332,11 @@
     let datasJogos = [
       { data: '2026-06-13', desc: 'Brasil x Marrocos' },
       { data: '2026-06-19', desc: 'Brasil x Haiti' },
+      { data: '2026-06-20', desc: 'Dia seguinte - Brasil x Haiti' },
       { data: '2026-06-24', desc: 'Brasil x Escócia' },
-      { data: '2026-06-29', desc: 'Brasil x Japão' }
+      { data: '2026-06-25', desc: 'Dia seguinte - Brasil x Escócia' },
+      { data: '2026-06-29', desc: 'Brasil x Japão' },
+      { data: '2026-06-30', desc: 'Dia seguinte - Brasil x Japão' }
     ];
     let presencasJogos = {}; // { 'yyyy-mm-dd': { matricula: 'VEIO'|'FALTOU' } }
     let bonusAplicado = false;
@@ -342,6 +349,109 @@
     const TAXA_AJD_CAIXA_NORMAL = 0.10;
     const RECARGA_MOT = 150.00;
     const RECARGA_AJD = 120.00;
+
+    const NOMES_COLABORADORES = {
+"5|MOTORISTA":"RAFAEL NARCISO DE LIMA",
+"10|MOTORISTA":"DENISON PAULINO DA SILVA",
+"16|MOTORISTA":"JOSE MARQUES DA SILVA",
+"30|MOTORISTA":"JEIVISON GONCALVES SANTOS",
+"32|MOTORISTA":"EVANDRO ALVES DA SILVA",
+"43|MOTORISTA":"MARCELO ALMEIDA CLEMENTE DOS SANTOS",
+"50|MOTORISTA":"ANDERSON ERMENEGILDO DA SILVA",
+"53|MOTORISTA":"JOSE ERISVALDO CLAUDINO DA SILVA",
+"61|MOTORISTA":"MARCELO JOSE DE BARROS",
+"87|MOTORISTA":"CARPEJIANE ALEXANDRE DOS SANTOS",
+"100|MOTORISTA":"BRUNO NUNES DE ARAUJO",
+"101|MOTORISTA":"WEVERSON JANIEL DA SILVA",
+"103|MOTORISTA":"JOSE ROSIVALDO LEITE",
+"106|MOTORISTA":"EDVALDO LEITE",
+"108|MOTORISTA":"ERIVALDO DOS SANTOS LIMA",
+"117|MOTORISTA":"FERNANDO TELES CAVALCANTE",
+"126|MOTORISTA":"ELIEL CIRO CALHEIROS",
+"132|MOTORISTA":"FLAVIO EVERTON SANTOS PALMEIRA",
+"192|MOTORISTA":"BENIVALDO PEREIRA DE AZEVEDO JUNIOR",
+"201|MOTORISTA":"JOSE CARLOS DA SILVA LEITE",
+"204|MOTORISTA":"MARCIEL ALVES BISPO",
+"210|MOTORISTA":"DIEGO DA SILVA SANTOS",
+"217|MOTORISTA":"ITALO DA SILVA GOMES",
+"242|MOTORISTA":"JOSE ANTONIO SANTANA DE BARROS",
+"259|MOTORISTA":"HERBESSON BRITO DA SILVA",
+"257|MOTORISTA":"JOSE EDUARDO JACINTO DOS SANTOS",
+"262|MOTORISTA":"EDSON SABINO DA SILVA",
+"268|MOTORISTA":"ALEXANDRE FERREIRA DA SILVA",
+"282|MOTORISTA":"SARA BATISTA DA SILVA",
+"283|MOTORISTA":"RAFAEL ALVES DE AMORIM",
+"291|MOTORISTA":"WILSON PINTO DOS SANTOS",
+"292|MOTORISTA":"EFIGENIO MOTA DA SILVA",
+"296|MOTORISTA":"NELSON ALVES DE LIMA",
+"297|MOTORISTA":"CARLOS ADRIANO MARQUES DA COSTA",
+"298|MOTORISTA":"ROGERIO BARROS GODOI",
+"224|MOTORISTA":"ALEXANDRE RAMOS DA SILVA",
+"349|MOTORISTA":"GILSON DOS SANTOS",
+"350|MOTORISTA":"PABLO ROMENIG SANTOS OLIVEIRA",
+"272|MOTORISTA":"MAURICIO VIEIRA",
+"352|MOTORISTA":"ROBSON SANTOS ALBUQUERQUE",
+"353|MOTORISTA":"REINALDO FRANCISCO PEREIRA NETO",
+"354|MOTORISTA":"JULIANO GALDINO DE JESUS",
+"355|MOTORISTA":"MARCIO DUARTE DO NASCIMENTO",
+"356|MOTORISTA":"FELIPE DE OLIVERIA ALMEIDA",
+"359|MOTORISTA":"JOSIVALDO JERONIMO DE FARIAS",
+"362|MOTORISTA":"JOSE ADRIANO NASCIMENTO DOS SANTOS",
+"363|MOTORISTA":"LEANDRO JOSE SANTOS DA SILVA",
+"358|MOTORISTA":"THALISSON RONALD SANTOS MOTA",
+"364|MOTORISTA":"JAMERSON HENRIQUE DA SILVA",
+"193|MOTORISTA":"CLAUDIOVAN DE PAULA SILVA",
+"295|MOTORISTA":"SERGIO JOSE DA SILVA",
+"4|MOTORISTA":"GLECIO KARYAN NEAL DE OLIVEIRA FELIX",
+"17|MOTORISTA":"ALEXANDRE BRAZ DOS SANTOS",
+"3|AJUDANTE":"ALEX SANDRO MENDES DOS SANTOS",
+"6|AJUDANTE":"JOAO PAULO DOS SANTOS OLIVEIRA",
+"10|AJUDANTE":"ANTONIO JOSE DA SILVA",
+"17|AJUDANTE":"DANIEL XAVIER DA SILVA",
+"35|AJUDANTE":"ERALDO MONTEIRO DA SILVA",
+"46|AJUDANTE":"HENRIQUE DOS SANTOS",
+"50|AJUDANTE":"FRANCISCO FERNANDES DOS SANTOS",
+"58|AJUDANTE":"SILVANIO DA SILVA PEREIRA",
+"113|AJUDANTE":"JACKSON FERNANDES ALVES DA SILVA",
+"114|AJUDANTE":"FABIO BRUNO ALEXANDRE LIMA",
+"117|AJUDANTE":"JOSIVALDO JERONIMO DE FARIAS",
+"127|AJUDANTE":"ADRIANO DA SILVA",
+"146|AJUDANTE":"JOSE SIMAO DA SILVA",
+"147|AJUDANTE":"VICTOR CAVALCANTE DE MENEZES",
+"152|AJUDANTE":"CARLOS EDUARDO DA SILVA SANTOS",
+"153|AJUDANTE":"DIEGO BEZERRA DA SILVA",
+"156|AJUDANTE":"VANILTON FERREIRA DOS SANTOS",
+"162|AJUDANTE":"MARCIO DUARTE DO NASCIMENTO",
+"163|AJUDANTE":"WESLLEY SILVA SANTOS",
+"593|AJUDANTE":"MANOEL DO NASCIMENTO SILVA SANTOS",
+"1027|AJUDANTE":"JUVENAL RODRIGUES DA COSTA",
+"158|AJUDANTE":"WESLEY SANTOS TENORIO",
+"159|AJUDANTE":"LEONARDO DE CARVALHO SILVA",
+"164|AJUDANTE":"WESLEY BARRETO DOS SANTOS",
+"165|AJUDANTE":"EMANUEL PEDRO CONCEICAO SILVA",
+"167|AJUDANTE":"CLOVES CHAVES DOS SANTOS",
+"166|AJUDANTE":"DIEGO LEONARDO DA SILVA",
+"144|AJUDANTE":"LUIZ HENRIQUE NOLASCO DE ANDRADE",
+"174|AJUDANTE":"ALBERT DOS SANTOS MONTEIRO",
+"175|AJUDANTE":"BRUNO HENRIQUE DA SILVA",
+"169|AJUDANTE":"HEEINEKEN SANTOS DA SILVA",
+"171|AJUDANTE":"LEVY HUGO INACIO DA SILVA",
+"170|AJUDANTE":"LUCAS GUEDES DOS SANTOS",
+"172|AJUDANTE":"SAMUEL ALVES FELIX DA SILVA",
+"173|AJUDANTE":"WUIRATAN YURI DA SILVA SANTOS",
+"168|AJUDANTE":"DIEGO DOS SANTOS ANJOS SILVA",
+"177|AJUDANTE":"DARLAN DUARTE",
+"176|AJUDANTE":"MACIEL MENDES DE OLIVEIRA",
+"179|AJUDANTE":"DANIEL DOS SANTOS MARTINS",
+"178|AJUDANTE":"SEBASTIAO DE OLIVEIRA MONTEIRO",
+"180|AJUDANTE":"JORGE LUCAS DA SILVA"
+    };
+
+    function nomeColaborador(promax, tipo) {
+      if (!promax) return '';
+      const key = parseInt(promax) + '|' + (tipo === 'MOTORISTA VAN' ? 'MOTORISTA' : tipo);
+      return NOMES_COLABORADORES[key] || '';
+    }
 
     // ==================== UTILITÁRIOS ====================
     function mostrarAba(id, el) {
@@ -471,6 +581,7 @@
         const dataISO = dataBRparaISO(dataStr);
         const cxEntreg = formatarNumero(linha['CxEntreg']);
         const qtEntreg = formatarNumero(linha['QtEntregasEntreg(RV)']);
+        const indiceDev = formatarNumero(linha['IndiceDevEntregas(RV)']);
         const matricMot = limparTexto(linha['MatricMotorista']);
         const matricAj1 = limparTexto(linha['MatricAjud1']);
         const matricAj2 = limparTexto(linha['MatricAjud2']);
@@ -486,6 +597,7 @@
           dataISO,
           cxEntreg,
           qtEntreg,
+          indiceDev,
           fator,
           recarga: ehRecarga,
           matricMot,
@@ -512,7 +624,7 @@
             valMotFinal = valMotEntrega + valMotCaixa;
           }
 
-          adicionarColaborador(matricMot, ehVan ? 'MOTORISTA VAN' : 'MOTORISTA', mapa, dataISO, valMotCaixa, valMotEntrega, valMotRecarga, valMotFinal, item);
+          adicionarColaborador(matricMot, ehVan ? 'MOTORISTA VAN' : 'MOTORISTA', mapa, dataISO, valMotCaixa, valMotEntrega, valMotRecarga, valMotFinal, indiceDev, item);
         }
 
         // AJUDANTE 1
@@ -528,7 +640,7 @@
             valAj1Caixa = cxEntreg * taxaCaixa;
             valAj1Final = valAj1Entrega + valAj1Caixa;
           }
-          adicionarColaborador(matricAj1, 'AJUDANTE', mapa, dataISO, valAj1Caixa, valAj1Entrega, valAj1Recarga, valAj1Final, item);
+          adicionarColaborador(matricAj1, 'AJUDANTE', mapa, dataISO, valAj1Caixa, valAj1Entrega, valAj1Recarga, valAj1Final, indiceDev, item);
         }
 
         // AJUDANTE 2
@@ -544,7 +656,7 @@
             valAj2Caixa = cxEntreg * taxaCaixa;
             valAj2Final = valAj2Entrega + valAj2Caixa;
           }
-          adicionarColaborador(matricAj2, 'AJUDANTE', mapa, dataISO, valAj2Caixa, valAj2Entrega, valAj2Recarga, valAj2Final, item);
+          adicionarColaborador(matricAj2, 'AJUDANTE', mapa, dataISO, valAj2Caixa, valAj2Entrega, valAj2Recarga, valAj2Final, indiceDev, item);
         }
 
         mapasCalculados.push(item);
@@ -553,7 +665,7 @@
       bonusAplicado = false;
     }
 
-    function adicionarColaborador(matricula, tipo, mapa, dataISO, caixa, entrega, recarga, final, itemMapa) {
+    function adicionarColaborador(matricula, tipo, mapa, dataISO, caixa, entrega, recarga, final, indiceDev, itemMapa) {
       if (!colaboradores[matricula]) {
         colaboradores[matricula] = {
           matricula,
@@ -562,6 +674,8 @@
           entrega: 0,
           recarga: 0,
           final: 0,
+          bonusCopa: 0,
+          bonusDevZerada: false,
           mapas: []
         };
       }
@@ -582,8 +696,10 @@
         recargaOriginal: recarga,
         finalOriginal: final,
         bonusCopa: 0,
+        bonusDevZerada: false,
         cxEntreg: itemMapa.cxEntreg,
         qtEntreg: itemMapa.qtEntreg,
+        indiceDev: itemMapa.indiceDev,
         fator: itemMapa.fator,
         recargaFlag: itemMapa.recarga
       });
@@ -605,6 +721,7 @@
         <thead>
           <tr>
             <th>Matrícula</th>
+            <th>Nome</th>
             <th>Tipo</th>
             <th class="right">Valor RV Caixa</th>
             <th class="right">Valor RV Entrega</th>
@@ -612,14 +729,19 @@
             <th class="right">Bônus Copa</th>
             <th class="right">Valor Final</th>
             <th class="center">Mapas</th>
+            <th class="center">Dev. Zerada<br><small>29/06</small></th>
           </tr>
         </thead>
         <tbody>`;
 
       lista.forEach(c => {
         const bonus = c.bonusCopa || 0;
+        const devZeradaHtml = c.bonusDevZerada
+          ? '<span style="color:#8e44ad;font-weight:bold;" title="Bônus de devolução zerada aplicado em 29/06">✓</span>'
+          : '<span style="color:#ccc;">—</span>';
         html += `<tr>
           <td><strong>${c.matricula}</strong></td>
+          <td>${nomeColaborador(c.matricula, c.tipo)}</td>
           <td><span class="badge ${ehMotorista(c.tipo) ? 'badge-mot' : 'badge-ajd'}">${c.tipo}</span></td>
           <td class="right">${formatarMoeda(c.caixa)}</td>
           <td class="right">${formatarMoeda(c.entrega)}</td>
@@ -627,6 +749,7 @@
           <td class="right">${bonus > 0 ? '<span style="color:#27ae60;">+' + formatarMoeda(bonus) + '</span>' : formatarMoeda(bonus)}</td>
           <td class="right"><strong>${formatarMoeda(c.final)}</strong></td>
           <td class="center">${c.mapas.length}</td>
+          <td class="center">${devZeradaHtml}</td>
         </tr>`;
         totalGeral += c.final;
         totalBonus += bonus;
@@ -652,10 +775,10 @@
         alert('Nenhum dado para exportar.');
         return;
       }
-      let csv = 'Matricula;Tipo;RVCaixa;RVEntrega;RVRecarga;BonusCopa;ValorFinal;QtdMapas\n';
+      let csv = 'Matricula;Nome;Tipo;RVCaixa;RVEntrega;RVRecarga;BonusCopa;ValorFinal;QtdMapas;BonusDevZerada29_06\n';
       lista.forEach(c => {
         const bonus = c.bonusCopa || 0;
-        csv += `${c.matricula};${c.tipo};${c.caixa.toFixed(2)};${c.entrega.toFixed(2)};${c.recarga.toFixed(2)};${bonus.toFixed(2)};${c.final.toFixed(2)};${c.mapas.length}\n`;
+        csv += `${c.matricula};${nomeColaborador(c.matricula, c.tipo)};${c.tipo};${c.caixa.toFixed(2)};${c.entrega.toFixed(2)};${c.recarga.toFixed(2)};${bonus.toFixed(2)};${c.final.toFixed(2)};${c.mapas.length};${c.bonusDevZerada ? 'Sim' : 'Nao'}\n`;
       });
       const blob = new Blob([csv], { type: 'text/csv;charset=ISO-8859-1;' });
       const url = URL.createObjectURL(blob);
@@ -671,7 +794,8 @@
       sel.innerHTML = '<option value="">Selecione...</option>';
       Object.keys(colaboradores).sort().forEach(mat => {
         const c = colaboradores[mat];
-        sel.innerHTML += `<option value="${mat}">${mat} - ${c.tipo}</option>`;
+        const nome = nomeColaborador(mat, c.tipo);
+        sel.innerHTML += `<option value="${mat}">${mat} - ${nome || c.tipo}</option>`;
       });
 
       // preencher também o select de matrícula do bônus
@@ -683,7 +807,8 @@
       sel.innerHTML = '<option value="">Selecione...</option>';
       Object.keys(colaboradores).sort().forEach(mat => {
         const c = colaboradores[mat];
-        sel.innerHTML += `<option value="${mat}">${mat} - ${c.tipo}</option>`;
+        const nome = nomeColaborador(mat, c.tipo);
+        sel.innerHTML += `<option value="${mat}">${mat} - ${nome || c.tipo}</option>`;
       });
     }
 
@@ -718,7 +843,8 @@
 
       let totalCaixa = 0, totalEntrega = 0, totalRecarga = 0, totalFinal = 0, totalBonus = 0;
 
-      let html = `<table>
+      let html = `<p><strong>Colaborador:</strong> ${matricula} - ${nomeColaborador(col.matricula, col.tipo)} (${col.tipo})</p>
+        <table>
         <thead>
           <tr>
             <th>Mapa</th>
@@ -726,6 +852,7 @@
             <th class="right">Qtd Cx</th>
             <th class="right">Qtd Entregas</th>
             <th class="right">Fator</th>
+            <th class="right">Dev</th>
             <th class="right">RV Caixa</th>
             <th class="right">RV Entrega</th>
             <th class="right">Recarga</th>
@@ -737,12 +864,14 @@
 
       mapas.forEach(m => {
         const bonus = m.bonusCopa || 0;
+        const devLabel = m.bonusDevZerada ? '<span style="color:#8e44ad;font-weight:bold;" title="Bônus devolução zerada 29/06">★ Dev 0</span>' : m.indiceDev.toFixed(2);
         html += `<tr>
           <td>${m.mapa}</td>
           <td>${m.data ? new Date(m.data + 'T00:00:00').toLocaleDateString('pt-BR') : '-'}</td>
           <td class="right">${m.cxEntreg.toLocaleString('pt-BR')}</td>
           <td class="right">${m.qtEntreg.toLocaleString('pt-BR')}</td>
           <td class="right">${m.fator}</td>
+          <td class="right">${devLabel}</td>
           <td class="right">${formatarMoeda(m.caixa)}</td>
           <td class="right">${formatarMoeda(m.entrega)}</td>
           <td class="right">${m.recargaFlag ? '<span class="badge badge-rec">Sim</span>' : formatarMoeda(m.recarga)}</td>
@@ -784,10 +913,10 @@
       if (dtFim) mapas = mapas.filter(m => m.data <= dtFim);
       if (tipo) mapas = mapas.filter(m => m.tipo === tipo);
 
-      let csv = 'Mapa;Data;QtdCx;QtdEntregas;Fator;RVCaixa;RVEntrega;Recarga;BonusCopa;ValorFinal\n';
+      let csv = 'Mapa;Data;QtdCx;QtdEntregas;Fator;IndiceDev;BonusDevZerada;RVCaixa;RVEntrega;Recarga;BonusCopa;ValorFinal\n';
       mapas.forEach(m => {
         const bonus = m.bonusCopa || 0;
-        csv += `${m.mapa};${m.data};${m.cxEntreg};${m.qtEntreg};${m.fator};${m.caixa.toFixed(2)};${m.entrega.toFixed(2)};${m.recarga.toFixed(2)};${bonus.toFixed(2)};${m.final.toFixed(2)}\n`;
+        csv += `${m.mapa};${m.data};${m.cxEntreg};${m.qtEntreg};${m.fator};${m.indiceDev.toFixed(2)};${m.bonusDevZerada ? 'Sim' : 'Nao'};${m.caixa.toFixed(2)};${m.entrega.toFixed(2)};${m.recarga.toFixed(2)};${bonus.toFixed(2)};${m.final.toFixed(2)}\n`;
       });
 
       const blob = new Blob([csv], { type: 'text/csv;charset=ISO-8859-1;' });
@@ -881,8 +1010,10 @@
           tem = true;
           const dataBR = new Date(d.data + 'T00:00:00').toLocaleDateString('pt-BR');
           const status = pres[mat];
+          const col = colaboradores[mat];
+          const nome = col ? nomeColaborador(mat, col.tipo) : '';
           html += `<div class="item-lista">
-            <span>${dataBR} | ${mat} - ${status === 'VEIO' ? '✓ Veio (dobrado)' : '✗ Faltou (zerado)'}</span>
+            <span>${dataBR} | ${mat} ${nome ? '- ' + nome : ''} - ${status === 'VEIO' ? '✓ Veio (+50%)' : '✗ Faltou (zerado)'}</span>
             <button class="danger" style="padding:2px 8px; margin:0;" onclick="removerPresenca('${d.data}', '${mat}')">Remover</button>
           </div>`;
         });
@@ -962,14 +1093,31 @@
           }
         });
 
-        // Mapas restantes no ciclo ativo ganham o bônus (RV dobrada)
+        // Aplica bônus de 50% nos mapas do ciclo ativo
         mapasDoCiclo.forEach(m => {
-          m.bonusCopa = m.finalOriginal;
-          m.caixa = m.caixaOriginal * 2;
-          m.entrega = m.entregaOriginal * 2;
-          m.recarga = m.recargaOriginal * 2;
-          m.final = m.finalOriginal * 2;
+          m.bonusCopa = m.finalOriginal * 0.5;
+          m.caixa = m.caixaOriginal * 1.5;
+          m.entrega = m.entregaOriginal * 1.5;
+          m.recarga = m.recargaOriginal * 1.5;
+          m.final = m.finalOriginal * 1.5;
         });
+
+        // Verifica bônus especial de devolução zerada no dia 29/06
+        const mapas29 = col.mapas.filter(m => m.data === '2026-06-29');
+        if (mapas29.length > 0) {
+          const presenca29 = obterPresenca('2026-06-29', matricula);
+          const todosDevZero = mapas29.every(m => m.indiceDev === 0);
+          if (presenca29 === 'VEIO' && todosDevZero) {
+            mapas29.forEach(m => {
+              m.bonusDevZerada = true;
+              m.bonusCopa += m.finalOriginal * 1.0; // +100% extra de devolução
+              m.caixa += m.caixaOriginal * 1.0;
+              m.entrega += m.entregaOriginal * 1.0;
+              m.recarga += m.recargaOriginal * 1.0;
+              m.final += m.finalOriginal * 1.0;
+            });
+          }
+        }
 
         // Recalcular totais do colaborador
         col.caixa = col.mapas.reduce((acc, m) => acc + m.caixa, 0);
@@ -977,11 +1125,15 @@
         col.recarga = col.mapas.reduce((acc, m) => acc + m.recarga, 0);
         col.final = col.mapas.reduce((acc, m) => acc + m.final, 0);
         col.bonusCopa = col.mapas.reduce((acc, m) => acc + (m.bonusCopa || 0), 0);
+        col.bonusDevZerada = col.mapas.some(m => m.bonusDevZerada);
       });
 
       bonusAplicado = true;
+      const qtdDevZero = Object.values(colaboradores).filter(c => c.bonusDevZerada).length;
       document.getElementById('statusBonus').innerHTML =
-        '<span style="color:green;">✓ Bônus aplicado com sucesso! Verifique as abas Resumo e Detalhamento.</span>';
+        '<span style="color:green;">✓ Bônus aplicado com sucesso! ' +
+        (qtdDevZero > 0 ? 'Bônus de devolução zerada aplicado para <strong>' + qtdDevZero + '</strong> colaborador(es) em 29/06. ' : '') +
+        'Verifique as abas Resumo e Detalhamento.</span>';
       renderizarResumo();
       renderizarCicloBonus();
       carregarDetalhe();
@@ -1028,11 +1180,13 @@
         dadosCicloBonus.push({
           matricula: mat,
           tipo: col.tipo,
+          nome: nomeColaborador(mat, col.tipo),
           cicloHTML: cicloHTML || '-',
           valorRealRV,
           bonusValido,
           bonusPerdido,
-          percentualGanho
+          percentualGanho,
+          bonusDevZerada: col.bonusDevZerada || col.mapas.some(m => m.bonusDevZerada) || false
         });
       });
     }
@@ -1053,6 +1207,7 @@
           return a.matricula.localeCompare(b.matricula);
         }
         if (ordenarPor === 'matricula') return a.matricula.localeCompare(b.matricula);
+        if (ordenarPor === 'bonusDevZerada') return (b.bonusDevZerada ? 1 : 0) - (a.bonusDevZerada ? 1 : 0);
         return b[ordenarPor] - a[ordenarPor];
       });
 
@@ -1062,25 +1217,32 @@
         <thead>
           <tr>
             <th>Matrícula</th>
+            <th>Nome</th>
             <th>Tipo</th>
             <th>Ciclo de Presença</th>
             <th class="right">Valor Real RV<br><small>(nos dias de jogo)</small></th>
             <th class="right">Bônus Válido</th>
             <th class="right">Bônus Perdido</th>
             <th class="right">% Ganho</th>
+            <th class="center">Dev. Zerada<br><small>29/06</small></th>
           </tr>
         </thead>
         <tbody>`;
 
       dadosCicloBonus.forEach(item => {
+        const devZeradaHtml = item.bonusDevZerada
+          ? '<span style="color:#8e44ad;font-weight:bold;" title="Bônus de devolução zerada aplicado em 29/06">✓</span>'
+          : '<span style="color:#ccc;">—</span>';
         html += `<tr>
           <td><strong>${item.matricula}</strong></td>
+          <td>${item.nome}</td>
           <td><span class="badge ${ehMotorista(item.tipo) ? 'badge-mot' : 'badge-ajd'}">${item.tipo}</span></td>
           <td>${item.cicloHTML}</td>
           <td class="right">${formatarMoeda(item.valorRealRV)}</td>
           <td class="right" style="color:#27ae60;">${formatarMoeda(item.bonusValido)}</td>
           <td class="right" style="color:#c0392b;">${formatarMoeda(item.bonusPerdido)}</td>
           <td class="right"><strong>${item.percentualGanho.toFixed(1)}%</strong></td>
+          <td class="center">${devZeradaHtml}</td>
         </tr>`;
 
         totalRealRV += item.valorRealRV;
@@ -1093,11 +1255,12 @@
       html += `</tbody>
         <tfoot style="background:#eaf2f8; font-weight:bold;">
           <tr>
-            <td colspan="3"><strong>TOTAIS</strong></td>
+            <td colspan="4"><strong>TOTAIS</strong></td>
             <td class="right">${formatarMoeda(totalRealRV)}</td>
             <td class="right" style="color:#27ae60;">${formatarMoeda(totalValido)}</td>
             <td class="right" style="color:#c0392b;">${formatarMoeda(totalPerdido)}</td>
             <td class="right">${percentualTotal.toFixed(1)}%</td>
+            <td></td>
           </tr>
         </tfoot>
       </table>`;
@@ -1111,11 +1274,11 @@
         return;
       }
 
-      let csv = 'Matricula;Tipo;ValorRealRV;BonusValido;BonusPerdido;PercentualGanho\n';
+      let csv = 'Matricula;Nome;Tipo;ValorRealRV;BonusValido;BonusPerdido;PercentualGanho;BonusDevZerada29_06\n';
       let totalRealRV = 0, totalValido = 0, totalPerdido = 0;
 
       dadosCicloBonus.forEach(item => {
-        csv += `${item.matricula};${item.tipo};${item.valorRealRV.toFixed(2)};${item.bonusValido.toFixed(2)};${item.bonusPerdido.toFixed(2)};${item.percentualGanho.toFixed(2)}\n`;
+        csv += `${item.matricula};${item.nome};${item.tipo};${item.valorRealRV.toFixed(2)};${item.bonusValido.toFixed(2)};${item.bonusPerdido.toFixed(2)};${item.percentualGanho.toFixed(2)};${item.bonusDevZerada ? 'Sim' : 'Nao'}\n`;
         totalRealRV += item.valorRealRV;
         totalValido += item.bonusValido;
         totalPerdido += item.bonusPerdido;
