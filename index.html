@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Calculadora RV - Time de Entrega</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -242,6 +243,37 @@
         (coluna <em>IndiceDevEntregas(RV)</em> = 0 em todos os mapas do dia) ganha <strong>RV com +150%</strong> (50% do bônus copa + 100% do bônus devolução).
       </div>
 
+      <!-- UPLOAD BASE DU -->
+      <div style="background:#eef7ee; border-left:4px solid #27ae60; padding:12px; margin-bottom:20px; border-radius:4px;">
+        <h3 style="margin-top:0; color:#1a5276;">Base de Colaboradores (BASE_DU)</h3>
+        <p style="margin:5px 0 10px; font-size:13px; color:#555;">
+          Faça upload do arquivo <strong>BASE_DU.xlsx</strong> para mapear matrícula controle interno → Promax (2artq).
+          Essencial para cruzar com os arquivos de presença.
+        </p>
+        <div class="form-group">
+          <label>Selecione BASE_DU.xlsx</label>
+          <input type="file" id="arquivoBaseDU" accept=".xlsx,.xls">
+        </div>
+        <button onclick="carregarBaseDU()">Carregar BASE_DU</button>
+        <div id="statusBaseDU" style="margin-top:8px; font-weight:bold;"></div>
+      </div>
+
+      <!-- UPLOAD PRESENÇA -->
+      <div style="background:#fef9e7; border-left:4px solid #f39c12; padding:12px; margin-bottom:20px; border-radius:4px;">
+        <h3 style="margin-top:0; color:#1a5276;">Arquivos de Presença (Batidas de Ponto)</h3>
+        <p style="margin:5px 0 10px; font-size:13px; color:#555;">
+          Faça upload dos arquivos <strong>.xlsx dos jogos e apurações</strong> (ex: "1° JOGO - 13.06.2026.xlsx").
+          Esses arquivos são a <strong>fonte da verdade</strong> para determinar quem realmente trabalhou nos dias de jogo
+          e dias seguintes, substituindo a detecção por mapa quando disponível.
+        </p>
+        <div class="form-group">
+          <label>Selecione os arquivos de presença (.xlsx)</label>
+          <input type="file" id="arquivosPresenca" multiple accept=".xlsx,.xls">
+        </div>
+        <button onclick="carregarPresenca()">Carregar Presença</button>
+        <div id="statusPresenca" style="margin-top:8px; font-weight:bold;"></div>
+      </div>
+
       <div class="grid-2">
         <div>
           <h3>Cadastrar data de jogo</h3>
@@ -315,8 +347,11 @@
           <option value="bonusPerdido">Bônus Perdido</option>
           <option value="percentualGanho">% Ganho</option>
           <option value="bonusDevZerada">Dev. Zerada 29/06</option>
+          <option value="countSemMapa">Sem Mapa (alerta)</option>
         </select>
         <button onclick="exportarCicloBonusCSV()">Exportar CSV</button>
+        <button class="secondary" onclick="removerSelecionadosBonus()" style="margin-left:15px;">Remover Linhas</button>
+        <button class="secondary" onclick="restaurarTodosBonus()" style="margin-left:5px;">Restaurar Linhas</button>
       </div>
       <div id="cicloBonusConteudo">
         <p>Carregue os arquivos e cadastre as datas dos jogos para visualizar o ciclo.</p>
@@ -340,6 +375,17 @@
     ];
     let presencasJogos = {}; // { 'yyyy-mm-dd': { matricula: 'VEIO'|'FALTOU' } }
     let bonusAplicado = false;
+
+    // Mapeamento BASE_DU: matrícula controle interno ↔ Promax (2artq)
+    let mapaInternaParaPromax = {}; // { '160861': { promax:'5', tipo:'MOTORISTA', nome:'...' } }
+    let mapaPromaxParaInterna = {}; // { '5|MOTORISTA': '160861' }
+
+    // Presença por batida de ponto (arquivos de jogo/apuração .xlsx)
+    // { 'yyyy-mm-dd': Set de chaves 'promax|tipo' dos presentes }
+    let presencaPonto = {};
+
+    // Colaboradores excluídos da visualização/cálculo de bônus (removíveis)
+    let colaboradoresExcluidosBonus = new Set();
 
     const TAXA_MOT_ENTREGA_NORMAL = 0.95;
     const TAXA_MOT_CAIXA_NORMAL = 0.16;
@@ -666,10 +712,14 @@
     }
 
     function adicionarColaborador(matricula, tipo, mapa, dataISO, caixa, entrega, recarga, final, indiceDev, itemMapa) {
-      if (!colaboradores[matricula]) {
-        colaboradores[matricula] = {
-          matricula,
-          tipo,
+      const tipoCurto = tipo === 'MOTORISTA VAN' ? 'MOTORISTA' : tipo;
+      const matNum = String(parseInt(matricula) || 0);
+      const chave = matNum + '|' + tipoCurto;
+      if (!colaboradores[chave]) {
+        colaboradores[chave] = {
+          matricula: matNum,
+          tipo: tipoCurto,
+          chave,
           caixa: 0,
           entrega: 0,
           recarga: 0,
@@ -679,14 +729,14 @@
           mapas: []
         };
       }
-      colaboradores[matricula].caixa += caixa;
-      colaboradores[matricula].entrega += entrega;
-      colaboradores[matricula].recarga += recarga;
-      colaboradores[matricula].final += final;
-      colaboradores[matricula].mapas.push({
+      colaboradores[chave].caixa += caixa;
+      colaboradores[chave].entrega += entrega;
+      colaboradores[chave].recarga += recarga;
+      colaboradores[chave].final += final;
+      colaboradores[chave].mapas.push({
         mapa,
         data: dataISO,
-        tipo,
+        tipo: tipoCurto,
         caixa,
         entrega,
         recarga,
@@ -740,7 +790,7 @@
           ? '<span style="color:#8e44ad;font-weight:bold;" title="Bônus de devolução zerada aplicado em 29/06">✓</span>'
           : '<span style="color:#ccc;">—</span>';
         html += `<tr>
-          <td><strong>${c.matricula}</strong></td>
+          <td><strong>${c.matricula} (${ehMotorista(c.tipo) ? 'MOT' : 'AJD'})</strong></td>
           <td>${nomeColaborador(c.matricula, c.tipo)}</td>
           <td><span class="badge ${ehMotorista(c.tipo) ? 'badge-mot' : 'badge-ajd'}">${c.tipo}</span></td>
           <td class="right">${formatarMoeda(c.caixa)}</td>
@@ -778,7 +828,7 @@
       let csv = 'Matricula;Nome;Tipo;RVCaixa;RVEntrega;RVRecarga;BonusCopa;ValorFinal;QtdMapas;BonusDevZerada29_06\n';
       lista.forEach(c => {
         const bonus = c.bonusCopa || 0;
-        csv += `${c.matricula};${nomeColaborador(c.matricula, c.tipo)};${c.tipo};${c.caixa.toFixed(2)};${c.entrega.toFixed(2)};${c.recarga.toFixed(2)};${bonus.toFixed(2)};${c.final.toFixed(2)};${c.mapas.length};${c.bonusDevZerada ? 'Sim' : 'Nao'}\n`;
+        csv += `${c.matricula} (${ehMotorista(c.tipo) ? 'MOT' : 'AJD'});${nomeColaborador(c.matricula, c.tipo)};${c.tipo};${c.caixa.toFixed(2)};${c.entrega.toFixed(2)};${c.recarga.toFixed(2)};${bonus.toFixed(2)};${c.final.toFixed(2)};${c.mapas.length};${c.bonusDevZerada ? 'Sim' : 'Nao'}\n`;
       });
       const blob = new Blob([csv], { type: 'text/csv;charset=ISO-8859-1;' });
       const url = URL.createObjectURL(blob);
@@ -792,23 +842,24 @@
     function preencherFiltros() {
       const sel = document.getElementById('filtroMatricula');
       sel.innerHTML = '<option value="">Selecione...</option>';
-      Object.keys(colaboradores).sort().forEach(mat => {
-        const c = colaboradores[mat];
-        const nome = nomeColaborador(mat, c.tipo);
-        sel.innerHTML += `<option value="${mat}">${mat} - ${nome || c.tipo}</option>`;
+      Object.keys(colaboradores).sort().forEach(chave => {
+        const c = colaboradores[chave];
+        const nome = nomeColaborador(c.matricula, c.tipo);
+        const sufixo = ehMotorista(c.tipo) ? 'MOT' : 'AJD';
+        sel.innerHTML += `<option value="${chave}">${c.matricula} (${sufixo}) - ${nome || c.tipo}</option>`;
       });
 
-      // preencher também o select de matrícula do bônus
       atualizarSelectMatriculasBonus();
     }
 
     function atualizarSelectMatriculasBonus() {
       const sel = document.getElementById('selMatriculaJogo');
       sel.innerHTML = '<option value="">Selecione...</option>';
-      Object.keys(colaboradores).sort().forEach(mat => {
-        const c = colaboradores[mat];
-        const nome = nomeColaborador(mat, c.tipo);
-        sel.innerHTML += `<option value="${mat}">${mat} - ${nome || c.tipo}</option>`;
+      Object.keys(colaboradores).sort().forEach(chave => {
+        const c = colaboradores[chave];
+        const nome = nomeColaborador(c.matricula, c.tipo);
+        const sufixo = ehMotorista(c.tipo) ? 'MOT' : 'AJD';
+        sel.innerHTML += `<option value="${chave}">${c.matricula} (${sufixo}) - ${nome || c.tipo}</option>`;
       });
     }
 
@@ -843,7 +894,7 @@
 
       let totalCaixa = 0, totalEntrega = 0, totalRecarga = 0, totalFinal = 0, totalBonus = 0;
 
-      let html = `<p><strong>Colaborador:</strong> ${matricula} - ${nomeColaborador(col.matricula, col.tipo)} (${col.tipo})</p>
+      let html = `<p><strong>Colaborador:</strong> ${col.matricula} (${ehMotorista(col.tipo) ? 'MOT' : 'AJD'}) - ${nomeColaborador(col.matricula, col.tipo)}</p>
         <table>
         <thead>
           <tr>
@@ -923,7 +974,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `detalhe_${matricula}.csv`;
+      a.download = `detalhe_${col.matricula}_${col.tipo}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -1006,15 +1057,16 @@
 
       datasJogos.forEach(d => {
         const pres = presencasJogos[d.data] || {};
-        Object.keys(pres).forEach(mat => {
+        Object.keys(pres).forEach(chave => {
           tem = true;
           const dataBR = new Date(d.data + 'T00:00:00').toLocaleDateString('pt-BR');
-          const status = pres[mat];
-          const col = colaboradores[mat];
-          const nome = col ? nomeColaborador(mat, col.tipo) : '';
+          const status = pres[chave];
+          const col = colaboradores[chave];
+          const nome = col ? nomeColaborador(col.matricula, col.tipo) : '';
+          const sufixo = col ? (ehMotorista(col.tipo) ? 'MOT' : 'AJD') : '';
           html += `<div class="item-lista">
-            <span>${dataBR} | ${mat} ${nome ? '- ' + nome : ''} - ${status === 'VEIO' ? '✓ Veio (+50%)' : '✗ Faltou (zerado)'}</span>
-            <button class="danger" style="padding:2px 8px; margin:0;" onclick="removerPresenca('${d.data}', '${mat}')">Remover</button>
+            <span>${dataBR} | ${col ? col.matricula + ' (' + sufixo + ')' : chave} ${nome ? '- ' + nome : ''} - ${status === 'VEIO' ? '✓ Veio (+50%)' : '✗ Faltou (zerado)'}</span>
+            <button class="danger" style="padding:2px 8px; margin:0;" onclick="removerPresenca('${d.data}', '${chave}')">Remover</button>
           </div>`;
         });
       });
@@ -1032,19 +1084,39 @@
         return;
       }
 
+      let datasPonto = 0;
+      let datasMapa = 0;
+
       datasJogos.forEach(dj => {
         const data = dj.data;
         if (!presencasJogos[data]) presencasJogos[data] = {};
+        const temArquivoPonto = presencaPonto[data] !== undefined;
+
+        if (temArquivoPonto) datasPonto++;
+        else datasMapa++;
+
         Object.keys(colaboradores).forEach(mat => {
-          const temMapa = colaboradores[mat].mapas.some(m => m.data === data);
-          presencasJogos[data][mat] = temMapa ? 'VEIO' : 'FALTOU';
+          if (temArquivoPonto) {
+            // Usar batida de ponto como fonte da verdade
+            const tipoCol = colaboradores[mat].tipo === 'MOTORISTA VAN' ? 'MOTORISTA' : colaboradores[mat].tipo;
+            const chave = parseInt(mat) + '|' + tipoCol;
+            const presente = presencaPonto[data].has(chave);
+            presencasJogos[data][mat] = presente ? 'VEIO' : 'FALTOU';
+          } else {
+            // Fallback: detecção por mapa (sem arquivo de presença para esta data)
+            const temMapa = colaboradores[mat].mapas.some(m => m.data === data);
+            presencasJogos[data][mat] = temMapa ? 'VEIO' : 'FALTOU';
+          }
         });
       });
 
       renderizarPresencas();
       renderizarCicloBonus();
-      document.getElementById('statusBonus').innerHTML =
-        '<span style="color:green;">✓ Presença detectada automaticamente. Clique em "Aplicar Bônus nos Cálculos" para efetivar.</span>';
+      let msg = '<span style="color:green;">✓ Presença detectada automaticamente. ';
+      if (datasPonto > 0) msg += datasPonto + ' data(s) por <strong>batida de ponto</strong>. ';
+      if (datasMapa > 0) msg += datasMapa + ' data(s) por <strong>detecção por mapa</strong> (fallback). ';
+      msg += 'Clique em "Aplicar Bônus nos Cálculos" para efetivar.</span>';
+      document.getElementById('statusBonus').innerHTML = msg;
     }
 
     function obterPresenca(data, matricula) {
@@ -1054,6 +1126,165 @@
       const col = colaboradores[matricula];
       if (!col) return 'FALTOU';
       return col.mapas.some(m => m.data === data) ? 'VEIO' : 'FALTOU';
+    }
+
+    // ==================== BASE DU ====================
+    function carregarBaseDU() {
+      const input = document.getElementById('arquivoBaseDU');
+      const arquivo = input.files[0];
+      if (!arquivo) {
+        alert('Selecione o arquivo BASE_DU.xlsx.');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+
+        mapaInternaParaPromax = {};
+        mapaPromaxParaInterna = {};
+
+        let totalMot = 0, totalAju = 0;
+
+        ['MOT', 'AJU'].forEach(aba => {
+          const ws = workbook.Sheets[aba];
+          if (!ws) return;
+          const json = XLSX.utils.sheet_to_json(ws, { header: 1 });
+          const tipo = aba === 'MOT' ? 'MOTORISTA' : 'AJUDANTE';
+
+          for (let i = 2; i < json.length; i++) {
+            const row = json[i];
+            if (!row || row[0] === undefined || row[0] === null) continue;
+
+            const promax = String(row[0]).trim();
+            const matricula = String(row[1]).trim();
+            const nome = row[2] ? String(row[2]).trim() : '';
+
+            if (!promax || !matricula) continue;
+
+            const existente = mapaInternaParaPromax[matricula];
+            if (!existente || tipo === 'MOTORISTA') {
+              // MOTORISTA tem prioridade: só sobrescreve se não existir ou se o novo for MOTORISTA
+              mapaInternaParaPromax[matricula] = { promax, tipo, nome };
+            }
+            mapaPromaxParaInterna[promax + '|' + tipo] = matricula;
+
+            if (tipo === 'MOTORISTA') totalMot++;
+            else totalAju++;
+          }
+        });
+
+        document.getElementById('statusBaseDU').innerHTML =
+          '<span style="color:green;">✓ BASE_DU carregada: ' +
+          '<strong>' + totalMot + '</strong> motoristas e <strong>' + totalAju + '</strong> ajudantes mapeados.</span>';
+      };
+
+      reader.readAsArrayBuffer(arquivo);
+    }
+
+    // ==================== PRESENÇA POR BATIDA DE PONTO ====================
+    function carregarPresenca() {
+      const input = document.getElementById('arquivosPresenca');
+      const arquivos = input.files;
+      if (arquivos.length === 0) {
+        alert('Selecione pelo menos um arquivo de presença.');
+        return;
+      }
+
+      if (Object.keys(mapaInternaParaPromax).length === 0) {
+        alert('Carregue a BASE_DU primeiro para mapear as matrículas.');
+        return;
+      }
+
+      let totalDatas = 0;
+      let totalPresentes = 0;
+      const datasCarregadas = [];
+
+      Array.from(arquivos).forEach(arquivo => {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+          const ws = workbook.Sheets[workbook.SheetNames[0]];
+          const json = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+          // Encontrar cabeçalho
+          let headerIdx = -1;
+          let matCol = -1, dataCol = -1, cargoCol = -1;
+          for (let i = 0; i < json.length; i++) {
+            const row = json[i];
+            if (!row) continue;
+            for (let j = 0; j < row.length; j++) {
+              const val = String(row[j] || '').trim().toLowerCase();
+              if (val === 'mat') { headerIdx = i; matCol = j; }
+              if (val === 'data') dataCol = j;
+              if (val === 'cargo') cargoCol = j;
+            }
+            if (headerIdx >= 0) break;
+          }
+
+          if (headerIdx < 0 || matCol < 0 || dataCol < 0) return;
+
+          for (let i = headerIdx + 1; i < json.length; i++) {
+            const row = json[i];
+            if (!row || row[matCol] === undefined) continue;
+
+            const matInterna = String(row[matCol]).trim();
+            const dataExcel = row[dataCol];
+
+            if (!matInterna || !dataExcel) continue;
+
+            // Converter data do Excel para yyyy-mm-dd
+            let dataISO = '';
+            if (dataExcel instanceof Date) {
+              // cellDates: true -> objetos Date em UTC; usar getUTC* para evitar off-by-1 por timezone
+              const mm = String(dataExcel.getUTCMonth() + 1).padStart(2, '0');
+              const dd = String(dataExcel.getUTCDate()).padStart(2, '0');
+              dataISO = '2026-' + mm + '-' + dd;
+            } else if (typeof dataExcel === 'number') {
+              // Numero serial do Excel: converter para Date via UTC
+              const epochMs = Date.UTC(1899, 11, 30); // base do Excel 1900 em UTC
+              const dt = new Date(epochMs + dataExcel * 86400000);
+              const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+              const dd = String(dt.getUTCDate()).padStart(2, '0');
+              dataISO = '2026-' + mm + '-' + dd;
+            } else {
+              // Tentar parse como string (ex.: "13/06/2026" ou "13062026")
+              const strData = String(dataExcel).trim();
+              if (/^\d{2}\/\d{2}\/\d{4}$/.test(strData)) {
+                const parts = strData.split('/');
+                dataISO = parts[2] + '-' + parts[1] + '-' + parts[0];
+              } else if (strData.length === 8) {
+                dataISO = strData.substring(4, 8) + '-' + strData.substring(2, 4) + '-' + strData.substring(0, 2);
+              }
+            }
+
+            if (!dataISO) continue;
+
+            // Mapear matrícula interna → Promax|Tipo
+            const mapeamento = mapaInternaParaPromax[matInterna];
+            if (!mapeamento) continue; // não está na BASE_DU (fora do escopo RV)
+
+            const chave = parseInt(mapeamento.promax) + '|' + mapeamento.tipo;
+
+            if (!presencaPonto[dataISO]) presencaPonto[dataISO] = new Set();
+            presencaPonto[dataISO].add(chave);
+            totalPresentes++;
+          }
+
+          totalDatas = Object.keys(presencaPonto).length;
+          datasCarregadas.push(arquivo.name);
+
+          // Atualizar status quando todos os arquivos foram processados
+          document.getElementById('statusPresenca').innerHTML =
+            '<span style="color:green;">✓ Presença carregada: <strong>' + totalPresentes +
+            '</strong> registros de presença em <strong>' + totalDatas +
+            '</strong> datas. Arquivos: ' + datasCarregadas.join(', ') + '</span>';
+        };
+
+        reader.readAsArrayBuffer(arquivo);
+      });
     }
 
     function aplicarBonus() {
@@ -1069,6 +1300,7 @@
       const jogosOrdenados = [...datasJogos].sort((a, b) => a.data.localeCompare(b.data));
 
       Object.keys(colaboradores).forEach(matricula => {
+        if (colaboradoresExcluidosBonus.has(matricula)) return;
         const col = colaboradores[matricula];
         let mapasDoCiclo = [];
 
@@ -1145,48 +1377,88 @@
       const jogosOrdenados = [...datasJogos].sort((a, b) => a.data.localeCompare(b.data));
       dadosCicloBonus = [];
 
-      Object.keys(colaboradores).forEach(mat => {
-        const col = colaboradores[mat];
+      Object.keys(colaboradores).forEach(chave => {
+        const col = colaboradores[chave];
         let cicloHTML = '';
         let bonusValido = 0;
         let bonusPerdido = 0;
         let valorRealRV = 0;
         let mapasAcumulados = [];
+        let countSemMapa = 0;
+        let countMapaOrfao = 0;
+        const alertasSemMapa = [];
 
         jogosOrdenados.forEach(jogo => {
           const data = jogo.data;
-          const status = obterPresenca(data, mat);
-          const dataBR = new Date(data + 'T00:00:00').toLocaleDateString('pt-BR');
+          const status = obterPresenca(data, chave);
+          const temPresenca = status === 'VEIO';
           const mapasDia = col.mapas.filter(m => m.data === data);
+          const temMapa = mapasDia.length > 0;
           const rvDia = mapasDia.reduce((acc, m) => acc + m.finalOriginal, 0);
           valorRealRV += rvDia;
+          const origemPonto = presencaPonto[data] !== undefined;
+          const dataBR = new Date(data + 'T00:00:00').toLocaleDateString('pt-BR');
 
-          if (status === 'VEIO') {
-            cicloHTML += `<span style="color:#27ae60;">${dataBR} ✓</span> `;
+          if (temPresenca && temMapa) {
+            // Presente + tem mapa → verde + badge com RV e bônus
+            const bonus = rvDia * 0.5;
+            const borda = origemPonto ? 'solid' : 'dashed';
+            const title = origemPonto ? 'Presente (batida de ponto) com RV' : 'Presente (detecção por mapa) com RV';
+            let badge = `<span style="background:#27ae60; color:#fff; font-size:10px; padding:1px 5px; border-radius:8px; margin-left:4px; white-space:nowrap;">${formatarMoeda(rvDia)} +${formatarMoeda(bonus)}</span>`;
+
+            // Badge extra para devolução zerada 29/06
+            const ehDevZero29 = (data === '2026-06-29') && mapasDia.every(m => m.indiceDev === 0);
+            if (ehDevZero29) {
+              const bonusDevZero = rvDia * 1.0;
+              badge += `<span style="background:#8e44ad; color:#fff; font-size:10px; padding:1px 5px; border-radius:8px; margin-left:4px; white-space:nowrap;" title="Bônus devolução zerada 29/06">+${formatarMoeda(bonusDevZero)} dev0</span>`;
+            }
+
+            cicloHTML += `<div style="margin-bottom:4px;"><span style="color:#27ae60; border-bottom:2px ${borda} #27ae60; padding-bottom:2px;" title="${title}">${dataBR} ✓</span>${badge}</div>`;
             mapasAcumulados = mapasAcumulados.concat(mapasDia);
+          } else if (temPresenca && !temMapa) {
+            // Presente + SEM mapa → laranja (alerta)
+            cicloHTML += `<div style="margin-bottom:4px;"><span style="color:#e67e22; font-weight:bold;" title="Presença registrada, mas sem mapa/RV no dia">${dataBR} ⚠</span></div>`;
+            countSemMapa++;
+            alertasSemMapa.push({ data, dataBR, tipo: 'semMapa' });
+          } else if (!temPresenca && temMapa) {
+            // Ausente + tem mapa → vermelho + badge perdido (mapa órfão)
+            const bonusPerdidoDia = rvDia * 0.5;
+            const badge = `<span style="background:transparent; border:1px dashed #c0392b; color:#c0392b; font-size:10px; padding:1px 5px; border-radius:8px; margin-left:4px; white-space:nowrap;">${formatarMoeda(rvDia)} +${formatarMoeda(bonusPerdidoDia)} (perdido)</span>`;
+            cicloHTML += `<div style="margin-bottom:4px;"><span style="color:#c0392b; font-weight:bold;" title="Ausente no ponto, mas há mapa/RV (mapa órfão)">${dataBR} ⚠✗</span>${badge}</div>`;
+            countMapaOrfao++;
+            alertasSemMapa.push({ data, dataBR, tipo: 'orfao' });
+            mapasAcumulados.forEach(m => { bonusPerdido += m.finalOriginal * 0.5; });
+            mapasAcumulados = [];
           } else {
-            cicloHTML += `<span style="color:#c0392b; text-decoration:line-through;">${dataBR} ✗</span> `;
-            // Todos os mapas acumulados até aqui perdem o bônus
-            mapasAcumulados.forEach(m => { bonusPerdido += m.finalOriginal; });
+            // Ausente + sem mapa → vermelho
+            cicloHTML += `<div style="margin-bottom:4px;"><span style="color:#c0392b; text-decoration:line-through;" title="Faltou">${dataBR} ✗</span></div>`;
+            mapasAcumulados.forEach(m => { bonusPerdido += m.finalOriginal * 0.5; });
             mapasAcumulados = [];
           }
         });
 
-        // O que sobrou no ciclo é bônus válido
-        mapasAcumulados.forEach(m => { bonusValido += m.finalOriginal; });
+        // O que sobrou no ciclo é bônus válido (50% normal + 100% extra se devZero 29/06)
+        mapasAcumulados.forEach(m => {
+          const ehDevZero29 = (m.data === '2026-06-29' && m.indiceDev === 0);
+          bonusValido += m.finalOriginal * (ehDevZero29 ? 1.5 : 0.5);
+        });
 
         const percentualGanho = valorRealRV > 0 ? (bonusValido / valorRealRV) * 100 : 0;
 
         dadosCicloBonus.push({
-          matricula: mat,
+          matricula: col.matricula,
           tipo: col.tipo,
-          nome: nomeColaborador(mat, col.tipo),
+          chave,
+          nome: nomeColaborador(col.matricula, col.tipo),
           cicloHTML: cicloHTML || '-',
           valorRealRV,
           bonusValido,
           bonusPerdido,
           percentualGanho,
-          bonusDevZerada: col.bonusDevZerada || col.mapas.some(m => m.bonusDevZerada) || false
+          bonusDevZerada: col.bonusDevZerada || col.mapas.some(m => m.bonusDevZerada) || false,
+          countSemMapa,
+          countMapaOrfao,
+          alertasSemMapa
         });
       });
     }
@@ -1200,6 +1472,9 @@
 
       calcularDadosCicloBonus();
 
+      // Filtra excluídos do bônus
+      dadosCicloBonus = dadosCicloBonus.filter(d => !colaboradoresExcluidosBonus.has(d.chave));
+
       const ordenarPor = document.getElementById('ordenarCiclo').value || 'tipo';
       dadosCicloBonus.sort((a, b) => {
         if (ordenarPor === 'tipo') {
@@ -1207,15 +1482,38 @@
           return a.matricula.localeCompare(b.matricula);
         }
         if (ordenarPor === 'matricula') return a.matricula.localeCompare(b.matricula);
+        if (ordenarPor === 'countSemMapa') return (b.countSemMapa + b.countMapaOrfao) - (a.countSemMapa + a.countMapaOrfao);
         if (ordenarPor === 'bonusDevZerada') return (b.bonusDevZerada ? 1 : 0) - (a.bonusDevZerada ? 1 : 0);
         return b[ordenarPor] - a[ordenarPor];
       });
 
-      let totalRealRV = 0, totalValido = 0, totalPerdido = 0;
+      let totalRealRV = 0, totalValido = 0, totalPerdido = 0, totalSemMapa = 0;
 
-      let html = `<table>
+      let html = '';
+
+      // Bloco de alertas
+      const todosAlertas = dadosCicloBonus.filter(d => d.alertasSemMapa.length > 0);
+      if (todosAlertas.length > 0) {
+        html += '<div style="background:#fef9e7; border-left:4px solid #e67e22; padding:12px; margin-bottom:20px; border-radius:4px;">';
+        html += '<h3 style="margin-top:0; color:#e67e22;">⚠ Alertas de Presença x Mapa</h3>';
+        html += '<ul style="margin:5px 0 0; padding-left:20px;">';
+        todosAlertas.forEach(item => {
+          item.alertasSemMapa.forEach(a => {
+            const nome = item.nome || item.matricula;
+            if (a.tipo === 'semMapa') {
+              html += `<li style="color:#e67e22;"><strong>${item.matricula}</strong> (${nome}) — ${a.dataBR}: <strong>presença sem mapa/RV</strong></li>`;
+            } else {
+              html += `<li style="color:#c0392b;"><strong>${item.matricula}</strong> (${nome}) — ${a.dataBR}: <strong>mapa/RV sem presença no ponto</strong> (mapa órfão)</li>`;
+            }
+          });
+        });
+        html += '</ul></div>';
+      }
+
+      html += `<table>
         <thead>
           <tr>
+            <th class="center" style="width:30px;"><input type="checkbox" id="checkAllCiclo" onclick="toggleAllCheckboxes(this)"></th>
             <th>Matrícula</th>
             <th>Nome</th>
             <th>Tipo</th>
@@ -1224,6 +1522,7 @@
             <th class="right">Bônus Válido</th>
             <th class="right">Bônus Perdido</th>
             <th class="right">% Ganho</th>
+            <th class="center">Sem Mapa<br><small>(alertas)</small></th>
             <th class="center">Dev. Zerada<br><small>29/06</small></th>
           </tr>
         </thead>
@@ -1233,21 +1532,31 @@
         const devZeradaHtml = item.bonusDevZerada
           ? '<span style="color:#8e44ad;font-weight:bold;" title="Bônus de devolução zerada aplicado em 29/06">✓</span>'
           : '<span style="color:#ccc;">—</span>';
-        html += `<tr>
-          <td><strong>${item.matricula}</strong></td>
+
+        const temAlerta = (item.countSemMapa + item.countMapaOrfao) > 0;
+        const bgColor = temAlerta ? 'background:#fef9e7;' : '';
+        const semMapaHtml = temAlerta
+          ? `<span style="color:#e67e22;font-weight:bold;">${item.countSemMapa} ⚠ ${item.countMapaOrfao > 0 ? '/ ' + item.countMapaOrfao + ' 🗺' : ''}</span>`
+          : '<span style="color:#27ae60;">✓</span>';
+
+        html += `<tr style="${bgColor}">
+          <td class="center"><input type="checkbox" class="checkbox-excluir-bonus" data-mat="${item.chave}"></td>
+          <td><strong>${item.matricula} (${ehMotorista(item.tipo) ? 'MOT' : 'AJD'})</strong></td>
           <td>${item.nome}</td>
           <td><span class="badge ${ehMotorista(item.tipo) ? 'badge-mot' : 'badge-ajd'}">${item.tipo}</span></td>
-          <td>${item.cicloHTML}</td>
+          <td style="line-height:1.6;">${item.cicloHTML}</td>
           <td class="right">${formatarMoeda(item.valorRealRV)}</td>
           <td class="right" style="color:#27ae60;">${formatarMoeda(item.bonusValido)}</td>
           <td class="right" style="color:#c0392b;">${formatarMoeda(item.bonusPerdido)}</td>
           <td class="right"><strong>${item.percentualGanho.toFixed(1)}%</strong></td>
+          <td class="center">${semMapaHtml}</td>
           <td class="center">${devZeradaHtml}</td>
         </tr>`;
 
         totalRealRV += item.valorRealRV;
         totalValido += item.bonusValido;
         totalPerdido += item.bonusPerdido;
+        totalSemMapa += item.countSemMapa;
       });
 
       const percentualTotal = totalRealRV > 0 ? (totalValido / totalRealRV) * 100 : 0;
@@ -1255,17 +1564,37 @@
       html += `</tbody>
         <tfoot style="background:#eaf2f8; font-weight:bold;">
           <tr>
-            <td colspan="4"><strong>TOTAIS</strong></td>
+            <td colspan="5"><strong>TOTAIS</strong></td>
             <td class="right">${formatarMoeda(totalRealRV)}</td>
             <td class="right" style="color:#27ae60;">${formatarMoeda(totalValido)}</td>
             <td class="right" style="color:#c0392b;">${formatarMoeda(totalPerdido)}</td>
             <td class="right">${percentualTotal.toFixed(1)}%</td>
+            <td class="center">${totalSemMapa > 0 ? '<span style="color:#e67e22;font-weight:bold;">' + totalSemMapa + ' ⚠</span>' : '<span style="color:#27ae60;">✓</span>'}</td>
             <td></td>
           </tr>
         </tfoot>
       </table>`;
 
       div.innerHTML = html;
+    }
+
+    function toggleAllCheckboxes(master) {
+      document.querySelectorAll('.checkbox-excluir-bonus').forEach(cb => {
+        cb.checked = master.checked;
+      });
+    }
+
+    function removerSelecionadosBonus() {
+      const cbs = document.querySelectorAll('.checkbox-excluir-bonus:checked');
+      if (cbs.length === 0) { alert('Selecione pelo menos um colaborador marcando o checkbox.'); return; }
+      cbs.forEach(cb => colaboradoresExcluidosBonus.add(cb.getAttribute('data-mat')));
+      renderizarCicloBonus();
+    }
+
+    function restaurarTodosBonus() {
+      if (colaboradoresExcluidosBonus.size === 0) return;
+      colaboradoresExcluidosBonus.clear();
+      renderizarCicloBonus();
     }
 
     function exportarCicloBonusCSV() {
@@ -1278,7 +1607,7 @@
       let totalRealRV = 0, totalValido = 0, totalPerdido = 0;
 
       dadosCicloBonus.forEach(item => {
-        csv += `${item.matricula};${item.nome};${item.tipo};${item.valorRealRV.toFixed(2)};${item.bonusValido.toFixed(2)};${item.bonusPerdido.toFixed(2)};${item.percentualGanho.toFixed(2)};${item.bonusDevZerada ? 'Sim' : 'Nao'}\n`;
+        csv += `${item.matricula} (${ehMotorista(item.tipo) ? 'MOT' : 'AJD'});${item.nome};${item.tipo};${item.valorRealRV.toFixed(2)};${item.bonusValido.toFixed(2)};${item.bonusPerdido.toFixed(2)};${item.percentualGanho.toFixed(2)};${item.bonusDevZerada ? 'Sim' : 'Nao'}\n`;
         totalRealRV += item.valorRealRV;
         totalValido += item.bonusValido;
         totalPerdido += item.bonusPerdido;
@@ -1299,10 +1628,13 @@
     function limparBonus() {
       datasJogos = [];
       presencasJogos = {};
+      presencaPonto = {};
       bonusAplicado = false;
+      colaboradoresExcluidosBonus = new Set();
       renderizarDatasJogos();
       renderizarPresencas();
       document.getElementById('statusBonus').innerHTML = '';
+      document.getElementById('statusPresenca').innerHTML = '';
       if (dadosBrutos.length > 0) {
         calcularRV();
         renderizarResumo();
@@ -1316,9 +1648,17 @@
       colaboradores = {};
       datasJogos = [];
       presencasJogos = {};
+      presencaPonto = {};
       bonusAplicado = false;
+      colaboradoresExcluidosBonus = new Set();
+      mapaInternaParaPromax = {};
+      mapaPromaxParaInterna = {};
       document.getElementById('arquivos').value = '';
+      document.getElementById('arquivoBaseDU').value = '';
+      document.getElementById('arquivosPresenca').value = '';
       document.getElementById('statusUpload').innerHTML = '';
+      document.getElementById('statusBaseDU').innerHTML = '';
+      document.getElementById('statusPresenca').innerHTML = '';
       document.getElementById('arquivosCarregados').innerHTML = '';
       document.getElementById('resumoConteudo').innerHTML =
         '<p>Carregue os arquivos na aba <strong>Arquivos</strong> para visualizar o resumo.</p>';
